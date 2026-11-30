@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net11.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<AssemblyName>AngryMonkey.CloudLogin.Connectors</AssemblyName>
+		<RootNamespace>AngryMonkey.CloudLogin.Connectors</RootNamespace>
+		<Product>Cloud Login Connectors</Product>
+		<Authors>Angry Monkey</Authors>
+		<Company>Angry Monkey</Company>
+		<AssemblyVersion>$(PackageVersion)</AssemblyVersion>
+		<FileVersion>$(PackageVersion)</FileVersion>
+		<Version>2.3.3</Version>
+		<PackageIcon>amc-logo.png</PackageIcon>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<Description>Connecting AI apps and other connectors (Claude, ChatGPT, editors) to a person's account on a service by signing in: OAuth 2.1 with PKCE and dynamic client registration, the discovery documents an MCP client reads, consent through the service's own page, and the connections and their tokens - kept only as hashes - in table storage.</Description>
+		<PackageTags>cloudlogin;oauth;mcp;connectors;aspnetcore;angrymonkey</PackageTags>
+		<Configurations>Debug;Release</Configurations>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Azure.Data.Tables" Version="12.13.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="CloudLogin.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Remove="artifacts\**" />
+		<None Update="amc-logo.png">
+			<Pack>True</Pack>
+			<PackagePath></PackagePath>
+		</None>
+		<None Include="..\README.md" Pack="True" PackagePath="\" Link="README.md" />
+	</ItemGroup>
+
+</Project>

@@ -32,5 +32,6 @@ await new CloudPack(new CloudPackConfig() { NugetApiKey = apiKey })
         new CloudPackProject("CloudLogin.Maui"),
         new CloudPackProject("CloudLogin.Aspire"),
         new CloudPackProject("CloudLogin.Aspire.Hosting"),
+        new CloudPackProject("CloudLogin.Connectors"),
     ]
 }.Pack();

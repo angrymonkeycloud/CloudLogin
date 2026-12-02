@@ -33,6 +33,11 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
+          repository: angrymonkeycloud/CloudCommon
+          path: workspace/angrymonkeycloud/CloudCommon
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
           repository: CoconutSharp/CoconutSharpAspire
           path: workspace/CoconutSharp/CoconutSharpAspire
           token: ${{ secrets.WORKSPACE_READ_TOKEN || github.token }}

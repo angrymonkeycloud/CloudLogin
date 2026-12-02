@@ -5,6 +5,7 @@ using Aspire.Hosting.ApplicationModel;
 namespace AngryMonkey.CloudLogin.Tests;
 
 /// <summary>What <c>project.WithReference(cloudLogin)</c> writes for the application and for the authority, in run and publish modes.</summary>
+[Collection("Generated login project")]
 public sealed class CloudLoginClientReferenceTests
 {
     private const string SecretKeyZero = "CloudLoginTokens:SecretKeys:0";

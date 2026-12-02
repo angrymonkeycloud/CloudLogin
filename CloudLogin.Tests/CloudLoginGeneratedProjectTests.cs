@@ -4,6 +4,7 @@ using Aspire.Hosting.ApplicationModel;
 
 namespace AngryMonkey.CloudLogin.Tests;
 
+[Collection("Generated login project")]
 public sealed class CloudLoginGeneratedProjectTests
 {
     private static IDistributedApplicationBuilder NewBuilder(params string[] args) =>

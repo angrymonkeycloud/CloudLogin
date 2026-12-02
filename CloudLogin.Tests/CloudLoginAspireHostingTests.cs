@@ -7,6 +7,7 @@ using Aspire.Hosting.Azure;
 
 namespace AngryMonkey.CloudLogin.Tests;
 
+[Collection("Generated login project")]
 public sealed class CloudLoginAspireHostingTests
 {
     [Fact]

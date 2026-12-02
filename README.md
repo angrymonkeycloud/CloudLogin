@@ -6,7 +6,7 @@ Start with the [CloudLogin developer workshop](demo/README.md) to try features, 
 [![Tests](https://github.com/angrymonkeycloud/CloudLogin/actions/workflows/tests.yml/badge.svg)](https://github.com/angrymonkeycloud/CloudLogin/actions/workflows/tests.yml)
 [![NuGet](https://img.shields.io/nuget/v/AngryMonkey.CloudLogin.Client?style=flat-square&logo=nuget)](https://www.nuget.org/packages/AngryMonkey.CloudLogin.Client)
 [![NuGet downloads](https://img.shields.io/nuget/dt/AngryMonkey.CloudLogin.Client?style=flat-square&logo=nuget)](https://www.nuget.org/packages/AngryMonkey.CloudLogin.Client)
-[![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![.NET](https://img.shields.io/badge/.NET-11-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![License](https://img.shields.io/badge/License-MIT-2F855A?style=flat-square)](LICENSE)
 
 Authentication, account, profile, and coordinated-session packages for .NET 11, Blazor, and .NET MAUI.

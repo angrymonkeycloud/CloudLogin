@@ -16,6 +16,7 @@ public sealed record CloudLoginSessionStatusRequest(string? SessionId);
 
 [ApiController]
 [Route("CloudLogin/Token")]
+[TokenAuthorityOnly]
 public sealed class TokenController(
     CloudLoginTokenService tokenService,
     CloudLoginSigningKeyManager keyManager,
@@ -270,6 +271,7 @@ public sealed class TokenController(
 }
 
 [ApiController]
+[TokenAuthorityOnly]
 public sealed class CloudLoginDiscoveryController(CloudLoginSigningKeyManager keyManager, IOptions<CloudLoginTokenOptions> options) : ControllerBase
 {
     private readonly CloudLoginSigningKeyManager _keys = keyManager;

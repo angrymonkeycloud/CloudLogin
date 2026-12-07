@@ -63,6 +63,13 @@ public sealed class ConnectorSignInOptions
     public int RegistrationsPerMinute { get; init; } = 30;
 
     /// <summary>
+    /// Whether <c>/.well-known/openid-configuration</c> also says what the sign-in offers, for apps that look only there. Turn it
+    /// off on a host that answers that address itself - one that is a CloudLogin sign-in too: apps find the sign-in at
+    /// <c>/.well-known/oauth-authorization-server</c>, where they look first.
+    /// </summary>
+    public bool OpenIdConfiguration { get; init; } = true;
+
+    /// <summary>
     /// Angry Monkey's own apps, which connect for the person signed in to them with no question asked - they signed in with the
     /// same Angry Monkey account: given the subject token of a token-exchange grant (an Angry Monkey access token made for this
     /// service on the app's behalf), the person and the app; null when it is not one, or not from an app trusted so. Null: no
@@ -206,8 +213,11 @@ public static class ConnectorSignIn
         foreach (string path in new[] { ConnectorPaths.ResourceMetadata, $"{ConnectorPaths.ResourceMetadata}{options.ResourcePath}" })
             app.MapGet(path, Resource).ExcludeFromDescription();
 
-        foreach (string path in new[] { ConnectorPaths.ServerMetadata, $"{ConnectorPaths.ServerMetadata}{options.ResourcePath}", "/.well-known/openid-configuration" })
+        foreach (string path in new[] { ConnectorPaths.ServerMetadata, $"{ConnectorPaths.ServerMetadata}{options.ResourcePath}" })
             app.MapGet(path, Server).ExcludeFromDescription();
+
+        if (options.OpenIdConfiguration)
+            app.MapGet("/.well-known/openid-configuration", Server).ExcludeFromDescription();
 
         // ---------------------------------------------------------------- an app registers itself
 

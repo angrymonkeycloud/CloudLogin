@@ -58,6 +58,7 @@ internal sealed class SignInSettings
     public string? DocumentationUrl { get; set; }
     public Func<Microsoft.AspNetCore.Http.HttpContext, string?>? PublicOrigin { get; set; } = _ => "https://mcp.example.test";
     public int RegistrationsPerMinute { get; set; } = 30;
+    public bool OpenIdConfiguration { get; set; } = true;
     public Func<Microsoft.AspNetCore.Http.HttpContext, string, CancellationToken, Task<SignedInApp?>>? SignedInApps { get; set; }
 
     public ConnectorSignInOptions Build() => new()
@@ -67,6 +68,7 @@ internal sealed class SignInSettings
         DocumentationUrl = DocumentationUrl,
         PublicOrigin = PublicOrigin,
         RegistrationsPerMinute = RegistrationsPerMinute,
+        OpenIdConfiguration = OpenIdConfiguration,
         SignedInApps = SignedInApps,
         ConsentAddress = (_, request) => $"https://app.example.test/connect?request={request.Id}"
     };

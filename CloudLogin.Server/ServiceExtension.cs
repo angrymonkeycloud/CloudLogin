@@ -33,6 +33,9 @@ public static partial class MvcServiceCollectionExtensions
         services.AddControllers()
             .AddApplicationPart(typeof(global::AngryMonkey.CloudLogin.Server.Controllers.AuthController).Assembly);
 
+        // The token authority's own controllers only on a token authority (AddCloudLoginTokenIssuer).
+        CloudLoginTokenAuthorityControllers.Register(services);
+
         services.AddSingleton(config);
         services.AddHttpClient();
         services.AddDataProtection();

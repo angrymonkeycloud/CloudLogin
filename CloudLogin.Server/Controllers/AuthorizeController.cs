@@ -18,6 +18,7 @@ public sealed record BeginLogoutRequest(string? PostLogoutRedirectUri, string? S
 
 [ApiController]
 [Route("CloudLogin/Authorize")]
+[TokenAuthorityOnly]
 public sealed class AuthorizeController(
     IClientRequestAuthenticator authenticator,
     IClientDirectory clients,

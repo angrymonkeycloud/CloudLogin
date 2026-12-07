@@ -157,6 +157,15 @@ public sealed class ConnectorEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_host_answering_openid_configuration_itself_keeps_it()
+    {
+        await StartAsync(options => options.OpenIdConfiguration = false);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await _http.GetAsync("/.well-known/openid-configuration")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _http.GetAsync(ConnectorPaths.ServerMetadata)).StatusCode);
+    }
+
+    [Fact]
     public async Task What_the_service_left_empty_is_left_out_not_sent_as_null()
     {
         await StartAsync();

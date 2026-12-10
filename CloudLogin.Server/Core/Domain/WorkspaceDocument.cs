@@ -40,6 +40,12 @@ public sealed class WorkspaceDocument : CloudLoginCoreDocument
 
     public WorkspaceStates State { get; set; } = WorkspaceStates.Active;
 
+    /// <summary>When an owner archived the workspace; null while active. See <c>CloudWorkspaceArchivePolicy</c>.</summary>
+    public DateTimeOffset? ArchivedOn { get; set; }
+
+    /// <summary>The owner who archived the workspace; null while active.</summary>
+    public string? ArchivedByUserId { get; set; }
+
     public DateTimeOffset CreatedOn { get; set; }
     public DateTimeOffset UpdatedOn { get; set; }
 }

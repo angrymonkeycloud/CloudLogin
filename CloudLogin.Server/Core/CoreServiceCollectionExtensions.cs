@@ -103,7 +103,8 @@ public static class CoreServiceCollectionExtensions
             provider.GetService<IUserWorkspaceIndexStore>(),
             core,
             provider.GetRequiredService<IAuditLogger>(),
-            provider.GetRequiredService<IUserRepository>()));
+            provider.GetRequiredService<IUserRepository>(),
+            provider.GetService<TimeProvider>()));
 
         // ── Authority contract adapters over the split storage core ──────────
         services.RemoveAll<ICloudLoginStore>();

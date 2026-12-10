@@ -13,7 +13,7 @@
    learns its allowance is exhausted when an attempt is actually refused. *@
 
 <div class="workspace-switcher">
-    <button type="button" class="workspace-trigger @(_open ? "_open" : "")" @onclick="ToggleMenu" aria-haspopup="true" aria-expanded="@(_open ? "true" : "false")">
+    <button type="button" class="workspace-trigger @(_open ? "_open" : "")" @onclick="ToggleMenu" aria-haspopup="true" aria-expanded="@(_open ? "true" : "false")" title="@($"{WorkspaceLabel}: {(CurrentWorkspaceId is null ? "Personal account" : CurrentWorkspaceName)}")">
         <span class="workspace-trigger-mark @(CurrentWorkspaceId is null ? "_personal" : "")" aria-hidden="true">
             @if (CurrentWorkspaceId is null)
             {
@@ -82,7 +82,7 @@
                                 <span class="workspace-menu-item-mark" aria-hidden="true">@AccountDisplayHelpers.Initials(workspace.Name)</span>
                                 <span class="workspace-menu-item-copy">
                                     <span class="workspace-menu-item-name">@workspace.Name</span>
-                                    <span class="workspace-menu-item-meta">@(workspace.OwnerUserId == CurrentUserId ? "Owner" : "Member")</span>
+                                    <span class="workspace-menu-item-meta">@(OwnedWorkspaceIds.Contains(workspace.Id) ? "Owner" : "Member")@(workspace.ArchivedOn != null ? " · Archived" : "")</span>
                                 </span>
                                 @if (CurrentWorkspaceId == workspace.Id)
                                 {
@@ -115,6 +115,9 @@
     [Parameter] public List<CloudWorkspaceModel> Workspaces { get; set; } = [];
 
     [Parameter] public Guid? CurrentUserId { get; set; }
+
+    /// <summary>Workspaces the current user is an active owner of, read from their memberships (the workspace record has no owner field).</summary>
+    [Parameter] public IReadOnlyCollection<Guid> OwnedWorkspaceIds { get; set; } = [];
 
     /// <summary>Shown under "Personal account" in the menu — typically the signed-in user's name or email.</summary>
     [Parameter] public string? AccountLabel { get; set; }

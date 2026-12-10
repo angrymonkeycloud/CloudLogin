@@ -12,12 +12,13 @@ public class WorkspaceAccessServiceTests
     private readonly InMemoryUserWorkspaceIndexStore _index = new();
     private readonly InMemoryAuditEventRepository _audit = new();
     private readonly CloudLoginCoreConfiguration _configuration = new();
+    private readonly TestTimeProvider _clock = new(DateTimeOffset.UtcNow);
     private readonly WorkspaceAccessService _service;
 
     private readonly Guid _owner = Guid.NewGuid();
 
     public WorkspaceAccessServiceTests() => _service = new WorkspaceAccessService(
-        _workspaces, _access, _index, _configuration, new AuditLogger(_audit, _configuration));
+        _workspaces, _access, _index, _configuration, new AuditLogger(_audit, _configuration), clock: _clock);
 
     private async Task<Guid> CreateWorkspaceAsync()
     {
@@ -198,6 +199,8 @@ public class WorkspaceAccessServiceTests
 
         Assert.Contains(workspaceId, await _index.GetWorkspaceIdsAsync("default", member));
 
+        await _service.SetArchivedAsync(workspaceId, archive: true, _owner);
+        _clock.Advance(TimeSpan.FromDays(366 * CloudWorkspaceArchivePolicy.YearsBeforeDeletion));
         await _service.DeleteWorkspaceAsync(workspaceId, _owner);
 
         Assert.Empty(await _service.GetAccessAsync(workspaceId));

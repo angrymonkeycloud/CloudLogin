@@ -13,7 +13,7 @@
         IReadOnlyList<CloudWorkspaceMember> members = _members.GetValueOrDefault(workspace.Id, []);
         <article>
             <header><span>@Initials(workspace.Name)</span><div><small>Business account</small><h2>@workspace.Name</h2><code>@workspace.Id</code></div></header>
-            <dl><div><dt>Owner</dt><dd>@ShortId(workspace.OwnerUserId)</dd></div><div><dt>Members</dt><dd>@members.Count</dd></div><div><dt>Created</dt><dd>@workspace.CreatedOn.ToString("dd MMM yyyy")</dd></div></dl>
+            <dl><div><dt>Owners</dt><dd>@string.Join(", ", members.Where(member => member.IsOwner).Select(member => ShortId(member.UserId)))</dd></div><div><dt>Members</dt><dd>@members.Count</dd></div><div><dt>Created</dt><dd>@workspace.CreatedOn.ToString("dd MMM yyyy")</dd></div></dl>
             <h3>Team directory</h3>
             <ul class="authority-people">
                 @foreach (CloudWorkspaceMember member in members)

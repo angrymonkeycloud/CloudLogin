@@ -218,13 +218,16 @@ public class AccountRegistryTests
     {
         RecordingEventPublisher publisher = new();
         InMemoryCloudLoginAccountStore store = new();
-        WorkspaceRegistry workspaces = new(store, publisher);
+        TestTimeProvider clock = new(DateTimeOffset.UtcNow);
+        WorkspaceRegistry workspaces = new(store, publisher, timeProvider: clock);
         Guid ownerId = Guid.NewGuid();
         Guid memberId = Guid.NewGuid();
 
         CloudWorkspace workspace = await workspaces.CreateAsync("Cedar Labs", ownerId);
         await workspaces.AddMemberAsync(workspace.Id, memberId, ["Developer"]);
         await workspaces.InviteAsync(workspace.Id, "partner@example.invalid", ownerId, DateTimeOffset.UtcNow.AddDays(7));
+        await workspaces.ArchiveAsync(workspace.Id, ownerId);
+        clock.Advance(TimeSpan.FromDays(366 * CloudWorkspaceArchivePolicy.YearsBeforeDeletion));
 
         CloudWorkspaceDeletionReport report = await workspaces.GetDeletionReportAsync(workspace.Id, ownerId);
         Assert.True(report.CanDelete);
@@ -243,12 +246,15 @@ public class AccountRegistryTests
     public async Task Only_an_owner_may_delete_an_workspace()
     {
         InMemoryCloudLoginAccountStore store = new();
-        WorkspaceRegistry workspaces = new(store);
+        TestTimeProvider clock = new(DateTimeOffset.UtcNow);
+        WorkspaceRegistry workspaces = new(store, timeProvider: clock);
         Guid ownerId = Guid.NewGuid();
         Guid memberId = Guid.NewGuid();
 
         CloudWorkspace workspace = await workspaces.CreateAsync("Cedar Labs", ownerId);
         await workspaces.AddMemberAsync(workspace.Id, memberId, ["Admin"]);
+        await workspaces.ArchiveAsync(workspace.Id, ownerId);
+        clock.Advance(TimeSpan.FromDays(366 * CloudWorkspaceArchivePolicy.YearsBeforeDeletion));
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => workspaces.DeleteAsync(workspace.Id, memberId));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => workspaces.GetDeletionReportAsync(workspace.Id, memberId));
@@ -261,12 +267,17 @@ public class AccountRegistryTests
     public async Task Deleting_an_workspace_frees_the_owner_allowance()
     {
         InMemoryCloudLoginAccountStore store = new();
-        WorkspaceRegistry workspaces = new(store, configuration: Configured(maxOwned: 1));
+        TestTimeProvider clock = new(DateTimeOffset.UtcNow);
+        WorkspaceRegistry workspaces = new(store, configuration: Configured(maxOwned: 1), timeProvider: clock);
         Guid ownerId = Guid.NewGuid();
 
         CloudWorkspace first = await workspaces.CreateAsync("First", ownerId);
         await Assert.ThrowsAsync<CloudWorkspaceLimitReachedException>(() => workspaces.CreateAsync("Second", ownerId));
 
+        // An archived workspace still counts against the allowance; only deletion frees it.
+        await workspaces.ArchiveAsync(first.Id, ownerId);
+        await Assert.ThrowsAsync<CloudWorkspaceLimitReachedException>(() => workspaces.CreateAsync("Second", ownerId));
+        clock.Advance(TimeSpan.FromDays(366 * CloudWorkspaceArchivePolicy.YearsBeforeDeletion));
         await workspaces.DeleteAsync(first.Id, ownerId);
 
         CloudWorkspace second = await workspaces.CreateAsync("Second", ownerId);

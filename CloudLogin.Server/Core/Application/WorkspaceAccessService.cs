@@ -5,7 +5,7 @@ namespace AngryMonkey.CloudLogin.Server.Core.Application;
 
 /// <summary>The operation would leave the workspace without any active owner.</summary>
 public sealed class LastOwnerProtectionException() :
-    InvalidOperationException("A workspace must keep at least one active owner.");
+    CloudWorkspaceOwnershipException(CloudWorkspaceOwnershipFailures.LastActiveOwner, "A workspace must keep at least one other active owner.");
 
 /// <summary>The caller lacks the role required for the operation.</summary>
 public sealed class WorkspacePermissionException(string message) : UnauthorizedAccessException(message);
@@ -31,6 +31,7 @@ public static class WorkspaceRolePolicy
     public static bool CanManageMembers(WorkspaceAccessDocument access) => IsActiveAdmin(access);
     public static bool CanEditProfile(WorkspaceAccessDocument access) => IsActiveAdmin(access);
     public static bool CanDeleteWorkspace(WorkspaceAccessDocument access) => IsActiveOwner(access);
+    public static bool CanArchiveWorkspace(WorkspaceAccessDocument access) => IsActiveOwner(access);
     public static bool CanManageOwners(WorkspaceAccessDocument access) => IsActiveOwner(access);
 }
 
@@ -46,8 +47,10 @@ public sealed class WorkspaceAccessService(
     IUserWorkspaceIndexStore? userWorkspaceIndex,
     CloudLoginCoreConfiguration configuration,
     IAuditLogger audit,
-    IUserRepository? users = null)
+    IUserRepository? users = null,
+    TimeProvider? clock = null)
 {
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly IWorkspaceRepository _workspaces = workspaces;
     private readonly IWorkspaceAccessRepository _access = access;
     private readonly IUserWorkspaceIndexStore? _index = userWorkspaceIndex;
@@ -108,6 +111,14 @@ public sealed class WorkspaceAccessService(
 
         List<WorkspaceAccessDocument> allAccess = await _access.GetAllForWorkspaceAsync(workspaceId, cancellationToken);
 
+        // Workspaces are archived, not deleted: deletion opens only after the archive has aged.
+        WorkspaceDocument workspace = await _workspaces.GetAsync(workspaceId, cancellationToken)
+            ?? throw new KeyNotFoundException($"Workspace '{workspaceId}' was not found.");
+        CloudWorkspaceDeletionReport report = GetDeletionReport(workspace,
+            allAccess.Count(candidate => candidate.Kind == WorkspaceAccessKinds.Membership && candidate.UserId != actingUserId.ToString()));
+        if (!report.CanDelete)
+            throw new CloudWorkspaceDeletionBlockedException(report);
+
         await _access.DeleteAllForWorkspaceAsync(workspaceId, cancellationToken);
         await _workspaces.DeleteAsync(workspaceId, cancellationToken);
 
@@ -117,6 +128,39 @@ public sealed class WorkspaceAccessService(
 
         await _audit.LogAsync("Workspace.Deleted", actingUserId,
             data: new Dictionary<string, string> { ["WorkspaceId"] = workspaceId.ToString() }, cancellationToken: cancellationToken);
+    }
+
+    /// <summary>Whether <paramref name="workspace"/> can be deleted now; see <see cref="CloudWorkspaceArchivePolicy"/>.</summary>
+    public CloudWorkspaceDeletionReport GetDeletionReport(WorkspaceDocument workspace, int otherMemberCount) =>
+        CloudWorkspaceArchivePolicy.Evaluate(Guid.Parse(workspace.Id), workspace.ArchivedOn, otherMemberCount, _clock.GetUtcNow());
+
+    /// <summary>
+    /// Archives (or, with <paramref name="archive"/> false, restores) a workspace. Owners only. The workspace
+    /// stays readable and keeps its members; archiving an archived workspace changes nothing.
+    /// Returns whether anything changed.
+    /// </summary>
+    public async Task<(WorkspaceDocument Workspace, bool Changed)> SetArchivedAsync(
+        Guid workspaceId, bool archive, Guid actingUserId, CancellationToken cancellationToken = default)
+    {
+        WorkspaceAccessDocument actor = await RequireMembershipAsync(workspaceId, actingUserId, cancellationToken);
+        if (!WorkspaceRolePolicy.CanArchiveWorkspace(actor))
+            throw new WorkspacePermissionException($"Only an owner can {(archive ? "archive" : "restore")} the workspace.");
+
+        WorkspaceDocument workspace = await _workspaces.GetAsync(workspaceId, cancellationToken)
+            ?? throw new KeyNotFoundException($"Workspace '{workspaceId}' was not found.");
+
+        if ((workspace.ArchivedOn != null) == archive)
+            return (workspace, false);
+
+        DateTimeOffset now = _clock.GetUtcNow();
+        workspace.ArchivedOn = archive ? now : null;
+        workspace.ArchivedByUserId = archive ? actingUserId.ToString() : null;
+        workspace.UpdatedOn = now;
+        await _workspaces.ReplaceAsync(workspace, cancellationToken);
+        await _audit.LogAsync(archive ? "Workspace.Archived" : "Workspace.Unarchived", actingUserId,
+            data: new Dictionary<string, string> { ["WorkspaceId"] = workspace.Id }, cancellationToken: cancellationToken);
+
+        return (workspace, true);
     }
 
     public async Task<WorkspaceDocument> UpdateWorkspaceAsync(
@@ -200,6 +244,10 @@ public sealed class WorkspaceAccessService(
         if ((targetIsOwner || grantsOwner) ? !WorkspaceRolePolicy.CanManageOwners(actor) : !WorkspaceRolePolicy.CanManageMembers(actor))
             throw new WorkspacePermissionException("Not allowed to change these roles.");
 
+        // Ownership goes to active members only: an invited or disabled member can't hold it.
+        if (grantsOwner && !targetIsOwner && !WorkspaceRolePolicy.IsActiveMember(target))
+            throw new CloudWorkspaceOwnershipException(CloudWorkspaceOwnershipFailures.NotActiveMember);
+
         List<WorkspaceAccessDocument>? ownerGuard = targetIsOwner && !grantsOwner
             ? await GetOwnerGuardAsync(workspaceId, userId, cancellationToken)
             : null;
@@ -210,6 +258,75 @@ public sealed class WorkspaceAccessService(
             await _access.ReplaceAsync(target, cancellationToken);
         else
             await _access.ReplaceWithOwnerGuardAsync(target, ownerGuard, cancellationToken);
+    }
+
+    /// <summary>
+    /// Makes an active member an owner, keeping their other roles. Only an active owner may do this,
+    /// and only an active member can receive it. Granting it to an existing owner changes nothing.
+    /// </summary>
+    public async Task<WorkspaceAccessDocument> AddOwnerAsync(
+        Guid workspaceId, Guid userId, Guid actingUserId, CancellationToken cancellationToken = default)
+    {
+        WorkspaceAccessDocument actor = await RequireMembershipAsync(workspaceId, actingUserId, cancellationToken);
+        if (!WorkspaceRolePolicy.CanManageOwners(actor))
+            throw new WorkspacePermissionException("Only an owner can make another member an owner.");
+
+        WorkspaceAccessDocument target = await GetMembershipAsync(workspaceId, userId, cancellationToken)
+            ?? throw new CloudWorkspaceOwnershipException(CloudWorkspaceOwnershipFailures.NotMember);
+
+        if (WorkspaceRolePolicy.IsActiveOwner(target))
+            return target;
+
+        if (!WorkspaceRolePolicy.IsActiveMember(target))
+            throw new CloudWorkspaceOwnershipException(CloudWorkspaceOwnershipFailures.NotActiveMember);
+
+        target.Roles = [WorkspaceRoles.Owner, .. target.Roles.Where(role => !role.Equals(WorkspaceRoles.Owner, StringComparison.OrdinalIgnoreCase))];
+        target.UpdatedOn = DateTimeOffset.UtcNow;
+        await _access.ReplaceAsync(target, cancellationToken);
+        await _audit.LogAsync("Workspace.OwnerAdded", actingUserId,
+            data: new Dictionary<string, string> { ["WorkspaceId"] = workspaceId.ToString(), ["UserId"] = userId.ToString() },
+            cancellationToken: cancellationToken);
+
+        return target;
+    }
+
+    /// <summary>
+    /// Takes ownership away from an owner, who stays an active member with the Admin role. Only an
+    /// active owner may do this (to themself or another owner), and only while another active owner
+    /// remains. Removing it from someone who isn't an owner changes nothing.
+    /// </summary>
+    public async Task<WorkspaceAccessDocument> RemoveOwnerAsync(
+        Guid workspaceId, Guid userId, Guid actingUserId, CancellationToken cancellationToken = default)
+    {
+        WorkspaceAccessDocument actor = await RequireMembershipAsync(workspaceId, actingUserId, cancellationToken);
+        if (!WorkspaceRolePolicy.CanManageOwners(actor))
+            throw new WorkspacePermissionException("Only an owner can remove an owner.");
+
+        WorkspaceAccessDocument target = await GetMembershipAsync(workspaceId, userId, cancellationToken)
+            ?? throw new CloudWorkspaceOwnershipException(CloudWorkspaceOwnershipFailures.NotMember);
+
+        if (!target.Roles.Contains(WorkspaceRoles.Owner, StringComparer.OrdinalIgnoreCase))
+            return target;
+
+        List<WorkspaceAccessDocument>? ownerGuard = WorkspaceRolePolicy.IsActiveOwner(target)
+            ? await GetOwnerGuardAsync(workspaceId, userId, cancellationToken)
+            : null;
+
+        List<string> roles = [.. target.Roles.Where(role => !role.Equals(WorkspaceRoles.Owner, StringComparison.OrdinalIgnoreCase))];
+        if (!roles.Contains(WorkspaceRoles.Admin, StringComparer.OrdinalIgnoreCase))
+            roles.Insert(0, WorkspaceRoles.Admin);
+
+        target.Roles = roles;
+        target.UpdatedOn = DateTimeOffset.UtcNow;
+        if (ownerGuard is null)
+            await _access.ReplaceAsync(target, cancellationToken);
+        else
+            await _access.ReplaceWithOwnerGuardAsync(target, ownerGuard, cancellationToken);
+        await _audit.LogAsync("Workspace.OwnerRemoved", actingUserId,
+            data: new Dictionary<string, string> { ["WorkspaceId"] = workspaceId.ToString(), ["UserId"] = userId.ToString() },
+            cancellationToken: cancellationToken);
+
+        return target;
     }
 
     /// <summary>Removes (or lets leave) a member. The final active owner can do neither.</summary>

@@ -25,7 +25,7 @@
         <section>
             @if (DemoState.SelectedWorkspace is CloudWorkspace workspace)
             {
-                <header class="demo-org-header"><span>@Initials(workspace.Name)</span><div><small>Selected business</small><h2>@workspace.Name</h2><code>@workspace.Id</code></div><dl><div><dt>Owner</dt><dd>@ShortId(workspace.OwnerUserId)</dd></div><div><dt>Created</dt><dd>@workspace.CreatedOn.ToLocalTime().ToString("dd MMM yyyy")</dd></div></dl></header>
+                <header class="demo-org-header"><span>@Initials(workspace.Name)</span><div><small>Selected business</small><h2>@workspace.Name</h2><code>@workspace.Id</code></div><dl><div><dt>Owners</dt><dd>@string.Join(", ", DemoState.Members.Where(member => member.IsOwner).Select(member => ShortId(member.UserId)))</dd></div><div><dt>Created</dt><dd>@workspace.CreatedOn.ToLocalTime().ToString("dd MMM yyyy")</dd></div></dl></header>
                 <div class="demo-section-tabs"><a class="active" href="#members">Members</a><a href="#invitations">Invitations</a></div>
 
                 <div id="members" class="demo-registry-panel">

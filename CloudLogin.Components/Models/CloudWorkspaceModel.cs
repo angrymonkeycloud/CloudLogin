@@ -6,9 +6,10 @@ public class CloudWorkspaceModel
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
-    public Guid OwnerUserId { get; set; }
     public DateTimeOffset CreatedOn { get; set; }
     public DateTimeOffset? UpdatedOn { get; set; }
+    public DateTimeOffset? ArchivedOn { get; set; }
+    public Guid? ArchivedByUserId { get; set; }
     public Dictionary<string, JsonElement> Metadata { get; set; } = [];
     public string? LegalName { get; set; }
     public string? AdditionalBillingInformation { get; set; }
@@ -25,9 +26,10 @@ public static class CloudWorkspaceModelExtensions
     {
         Id = source.Id,
         Name = source.Name,
-        OwnerUserId = source.OwnerUserId,
         CreatedOn = source.CreatedOn,
         UpdatedOn = source.UpdatedOn,
+        ArchivedOn = source.ArchivedOn,
+        ArchivedByUserId = source.ArchivedByUserId,
         Metadata = new Dictionary<string, JsonElement>(source.Metadata),
         LegalName = source.LegalName,
         AdditionalBillingInformation = source.AdditionalBillingInformation,
@@ -42,9 +44,10 @@ public static class CloudWorkspaceModelExtensions
     {
         Id = original.Id,
         Name = model.Name,
-        OwnerUserId = original.OwnerUserId,
         CreatedOn = original.CreatedOn,
         UpdatedOn = model.UpdatedOn,
+        ArchivedOn = original.ArchivedOn,
+        ArchivedByUserId = original.ArchivedByUserId,
         Metadata = new Dictionary<string, JsonElement>(model.Metadata),
         LegalName = model.LegalName,
         AdditionalBillingInformation = model.AdditionalBillingInformation,

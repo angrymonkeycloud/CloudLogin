@@ -265,7 +265,9 @@ public class ServiceControllerTests
 
         CloudWorkspace created = Assert.IsType<CloudWorkspace>(Assert.IsType<OkObjectResult>(result.Result).Value);
         Assert.Equal("ACME", created.Name);
-        Assert.Equal(owner.Id, created.OwnerUserId);
+        CloudWorkspaceMember firstOwner = Assert.Single(await registry.GetMembersAsync(created.Id));
+        Assert.Equal(owner.Id, firstOwner.UserId);
+        Assert.True(firstOwner.IsOwner);
         Assert.Equal("billing@acme.test", created.BillingEmail);
         Assert.Equal("Beirut", created.BillingAddress.City);
         Assert.Equal(created.Id, Assert.Single(await registry.GetAllAsync()).Id);

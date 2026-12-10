@@ -1,15 +1,22 @@
 namespace AngryMonkey.CloudLogin;
 
 /// <summary>
-/// What the owner should know before deleting a workspace. CloudLogin holds no commercial
-/// records any more, so nothing here blocks deletion; <see cref="OtherMemberCount"/> is
-/// surfaced so the owner can see who else loses access before confirming.
+/// Whether a workspace can be deleted now, and what the owner should know before confirming.
+/// A workspace must be archived first and stay archived for
+/// <see cref="CloudWorkspaceArchivePolicy.YearsBeforeDeletion"/> years; <see cref="Reasons"/> says
+/// which step is missing and <see cref="DeletableOn"/> when deletion opens.
 /// </summary>
 public sealed record CloudWorkspaceDeletionReport
 {
     public required Guid WorkspaceId { get; init; }
     public CloudWorkspaceDeletionBlockers Blockers { get; init; }
     public int OtherMemberCount { get; init; }
+
+    /// <summary>When the workspace was archived; null while it is active.</summary>
+    public DateTimeOffset? ArchivedOn { get; init; }
+
+    /// <summary>The earliest moment deletion is allowed; null while the workspace is active.</summary>
+    public DateTimeOffset? DeletableOn { get; init; }
 
     public bool CanDelete => Blockers == CloudWorkspaceDeletionBlockers.None;
 

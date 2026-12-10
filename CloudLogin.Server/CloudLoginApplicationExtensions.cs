@@ -13,6 +13,12 @@ public static class CloudLoginApplicationExtensions
     {
         ArgumentNullException.ThrowIfNull(app);
 
+        // Bearer-only paths a module (such as the MCP server) registered: they never read the cookie,
+        // so the cross-site form check below has nothing to protect there.
+        AngryMonkey.CloudLogin.Server.CloudLoginCrossSiteExemptions? exemptions =
+            app.ApplicationServices.GetService(typeof(AngryMonkey.CloudLogin.Server.CloudLoginCrossSiteExemptions))
+                as AngryMonkey.CloudLogin.Server.CloudLoginCrossSiteExemptions;
+
         app.UseRateLimiter();
         app.Use(async (context, next) =>
         {
@@ -33,6 +39,7 @@ public static class CloudLoginApplicationExtensions
             }
 
             if (!IsRemoteAuthenticationCallback(path) &&
+                exemptions?.Covers(path) != true &&
                 (HttpMethods.IsPost(context.Request.Method) ||
                  HttpMethods.IsPut(context.Request.Method) ||
                  HttpMethods.IsPatch(context.Request.Method) ||

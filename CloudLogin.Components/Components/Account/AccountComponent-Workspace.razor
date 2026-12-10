@@ -27,6 +27,10 @@
                     }
                 </div>
                 <div class="identity-chips">
+                    @if (WorkspaceEntity.ArchivedOn is not null)
+                    {
+                        <span class="chip chip--muted">Archived</span>
+                    }
                     @if (Workspace.IsOwner)
                     {
                         <span class="chip chip--owner">Owner</span>
@@ -249,7 +253,13 @@
                         <span class="entry-avatar initials" aria-hidden="true">@AccountDisplayHelpers.Initials(member.Label)</span>
                     }
                     <div class="entry-copy">
-                        <span class="entry-title">@member.Label</span>
+                        <span class="entry-title">
+                            @member.Label
+                            @if (IsMe(member))
+                            {
+                                <span class="entry-you">(you)</span>
+                            }
+                        </span>
                         <span class="entry-meta">
                             @if (!string.IsNullOrWhiteSpace(member.EmailAddress) && member.EmailAddress != member.Label)
                             {
@@ -273,41 +283,107 @@
                             <span class="chip chip--muted">@member.State</span>
                         }
                     </div>
+                    @if (MemberActions(member) is { Count: > 0 } actions)
+                    {
+                        <div class="entry-actions">
+                            @foreach (MemberAction action in actions)
+                            {
+                                <button type="button"
+                                        class="link-action @(action.Kind is MemberActionKind.Remove or MemberActionKind.Leave ? "_danger" : null)"
+                                        disabled="@(_busy || action.BlockedReason != null)"
+                                        title="@action.BlockedReason"
+                                        @onclick="() => StartMemberAction(action.Kind, member)">
+                                    @action.Label
+                                </button>
+                            }
+                            @if (actions.Select(action => action.BlockedReason).FirstOrDefault(reason => reason != null) is string reason)
+                            {
+                                <span class="entry-action-note">@reason</span>
+                            }
+                        </div>
+                    }
                 </div>
+                @if (_pendingAction is MemberActionKind pending && _pendingMember?.UserId == member.UserId)
+                {
+                    <div class="entry-confirm" role="alertdialog" aria-label="Confirm change">
+                        <p class="card-note">@ConfirmationText(pending, member)</p>
+                        <div class="row-actions">
+                            <button class="btn @(pending is MemberActionKind.Remove or MemberActionKind.Leave ? "btn-danger" : "btn-primary")"
+                                    @onclick="ConfirmMemberAction" disabled="@_busy">
+                                @(_busy ? "Working…" : ConfirmLabel(pending))
+                            </button>
+                            <button class="btn btn-outline" @onclick="CancelMemberAction" disabled="@_busy">Cancel</button>
+                        </div>
+                    </div>
+                }
             }
         </div>
     </div>
 
-    @* ── Danger zone ──────────────────────────────────────── *@
+    @* ── Archive (owners only) ───────────────────────────────
+       Workspaces are archived, not deleted: an archived workspace stays readable, keeps its members,
+       and can be restored any time. Delete appears only once the archive has aged enough. *@
     @if (Workspace.Deletion is CloudWorkspaceDeletionReport report)
     {
         <div class="card danger-card">
             <div class="card-header">
-                <h4>Delete @WorkspaceLabelLower</h4>
+                <h4>@(WorkspaceEntity.ArchivedOn is null ? $"Archive {WorkspaceLabelLower}" : $"Archived {WorkspaceLabelLower}")</h4>
             </div>
 
-            @if (!report.CanDelete)
+            @if (WorkspaceEntity.ArchivedOn is not DateTimeOffset archivedOn)
             {
-                <p class="card-note">This @WorkspaceLabelLower can't be deleted yet.</p>
-                <ul class="blocker-list">
-                    @foreach (string reason in report.Reasons)
-                    {
-                        <li>@reason</li>
-                    }
-                </ul>
-            }
-            else if (!_confirmingDelete)
-            {
-                <p class="card-note">
-                    Deleting <strong>@WorkspaceEntity.Name</strong> permanently removes its billing details, saved payment
-                    references, and subscription records. This can't be undone.
-                </p>
-                <div class="row-actions">
-                    <button class="btn btn-danger" @onclick="StartDelete" disabled="@_busy">Delete @WorkspaceLabelLower</button>
-                </div>
+                @if (!_confirmingArchive)
+                {
+                    <p class="card-note">
+                        Archive <strong>@WorkspaceEntity.Name</strong> when it's no longer in use. Its details and members stay,
+                        and you can restore it any time. A @WorkspaceLabelLower can be deleted only after it has been archived for
+                        @CloudWorkspaceArchivePolicy.YearsBeforeDeletion years.
+                    </p>
+                    <div class="row-actions">
+                        <button class="btn btn-danger" @onclick="StartArchive" disabled="@_busy">Archive @WorkspaceLabelLower</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="stack">
+                        <p class="card-note">Archive <strong>@WorkspaceEntity.Name</strong>? Applications may stop showing it as active. You can restore it any time.</p>
+                        <div class="row-actions">
+                            <button class="btn btn-danger" @onclick="ConfirmArchive" disabled="@_busy">@(_busy ? "Archiving…" : "Archive")</button>
+                            <button class="btn btn-outline" @onclick="() => _confirmingArchive = false" disabled="@_busy">Cancel</button>
+                        </div>
+                    </div>
+                }
             }
             else
             {
+                <p class="card-note">
+                    Archived on @archivedOn.ToLocalTime().ToString("MMMM dd, yyyy"). Its details and members are kept; restore it to use it again.
+                </p>
+                <div class="row-actions">
+                    <button class="btn btn-outline" @onclick="Restore" disabled="@_busy">Restore @WorkspaceLabelLower</button>
+                </div>
+
+                @if (!report.CanDelete)
+                {
+                    <ul class="blocker-list">
+                        @foreach (string reason in report.Reasons)
+                        {
+                            <li>@reason</li>
+                        }
+                    </ul>
+                }
+                else if (!_confirmingDelete)
+                {
+                    <p class="card-note">
+                        It has been archived for at least @CloudWorkspaceArchivePolicy.YearsBeforeDeletion years, so it can now be
+                        deleted. Deleting <strong>@WorkspaceEntity.Name</strong> removes it and its memberships for good. This can't be undone.
+                    </p>
+                    <div class="row-actions">
+                        <button class="btn btn-danger" @onclick="StartDelete" disabled="@_busy">Delete @WorkspaceLabelLower</button>
+                    </div>
+                }
+                else
+                {
                 <div class="stack">
                     <p class="card-note">Deleting this @WorkspaceLabelLower will also remove:</p>
                     <ul class="blocker-list">
@@ -328,6 +404,7 @@
                         <button class="btn btn-outline" @onclick="() => _confirmingDelete = false" disabled="@_busy">Cancel</button>
                     </div>
                 </div>
+                }
             }
         </div>
     }
@@ -376,7 +453,133 @@
     /// <summary>Raised once the workspace is gone, so the parent can leave its context.</summary>
     [Parameter] public EventCallback OnDeleted { get; set; }
 
+    /// <summary>Raised once the signed-in user has left the workspace. Falls back to <see cref="OnDeleted"/> when unset.</summary>
+    [Parameter] public EventCallback OnLeft { get; set; }
+
     [Parameter] public EventCallback<string> OnNavigateToTab { get; set; }
+
+    // ── Member and ownership actions ─────────────────────────
+    // The server enforces every rule below; the page only mirrors them so an action that would be
+    // refused is shown disabled with its reason instead of failing after a click.
+
+    private enum MemberActionKind { MakeOwner, RemoveOwner, Remove, Leave }
+
+    private sealed record MemberAction(MemberActionKind Kind, string Label, string? BlockedReason = null);
+
+    private MemberActionKind? _pendingAction;
+    private CloudWorkspaceMemberProfileModel? _pendingMember;
+
+    private bool IsMe(CloudWorkspaceMemberProfileModel member) => member.UserId == Workspace.CurrentUserId;
+
+    private static bool IsActiveOwner(CloudWorkspaceMemberProfileModel member)
+        => member.IsOwner && member.State == CloudWorkspaceMembershipStates.Active;
+
+    /// <summary>True when no active owner other than <paramref name="member"/> remains; invited owners don't count.</summary>
+    private bool IsLastActiveOwner(CloudWorkspaceMemberProfileModel member)
+        => IsActiveOwner(member) && !Workspace.Members.Any(other => other.UserId != member.UserId && IsActiveOwner(other));
+
+    private string LastOwnerReason(CloudWorkspaceMemberProfileModel member) => IsMe(member)
+        ? $"You're the only owner. Make another active member an owner first."
+        : $"{member.Label} is the only owner. Make another active member an owner first.";
+
+    private List<MemberAction> MemberActions(CloudWorkspaceMemberProfileModel member)
+    {
+        List<MemberAction> actions = [];
+        string? lastOwner = IsLastActiveOwner(member) ? LastOwnerReason(member) : null;
+
+        if (Workspace.IsOwner && !member.IsOwner && member.State == CloudWorkspaceMembershipStates.Active)
+            actions.Add(new(MemberActionKind.MakeOwner, "Make owner"));
+
+        if (Workspace.IsOwner && member.IsOwner)
+            actions.Add(new(MemberActionKind.RemoveOwner, IsMe(member) ? "Step down as owner" : "Remove as owner", lastOwner));
+
+        if (IsMe(member))
+            actions.Add(new(MemberActionKind.Leave, $"Leave {WorkspaceLabelLower}", lastOwner));
+        else if (member.IsOwner ? Workspace.IsOwner : Workspace.CanManage)
+            actions.Add(new(MemberActionKind.Remove, "Remove", lastOwner));
+
+        return actions;
+    }
+
+    private void StartMemberAction(MemberActionKind kind, CloudWorkspaceMemberProfileModel member)
+    {
+        _pendingAction = kind;
+        _pendingMember = member;
+        _message = string.Empty;
+    }
+
+    private void CancelMemberAction()
+    {
+        _pendingAction = null;
+        _pendingMember = null;
+    }
+
+    private string ConfirmationText(MemberActionKind kind, CloudWorkspaceMemberProfileModel member) => kind switch
+    {
+        MemberActionKind.MakeOwner => $"Make {member.Label} an owner of {WorkspaceEntity.Name}? Owners can add and remove owners and members, edit billing, and delete the {WorkspaceLabelLower}.",
+        MemberActionKind.RemoveOwner when IsMe(member) => $"Step down as owner of {WorkspaceEntity.Name}? You'll stay a member with the Admin role.",
+        MemberActionKind.RemoveOwner => $"Remove {member.Label} as owner of {WorkspaceEntity.Name}? They'll stay a member with the Admin role.",
+        MemberActionKind.Leave => $"Leave {WorkspaceEntity.Name}? You'll lose access until someone invites you again.",
+        _ => $"Remove {member.Label} from {WorkspaceEntity.Name}? They lose access straight away."
+    };
+
+    private static string ConfirmLabel(MemberActionKind kind) => kind switch
+    {
+        MemberActionKind.MakeOwner => "Make owner",
+        MemberActionKind.RemoveOwner => "Remove ownership",
+        MemberActionKind.Leave => "Leave",
+        _ => "Remove member"
+    };
+
+    private async Task ConfirmMemberAction()
+    {
+        if (_pendingAction is not MemberActionKind kind || _pendingMember is not CloudWorkspaceMemberProfileModel member)
+            return;
+
+        Guid workspaceId = WorkspaceEntity.Id;
+
+        if (kind == MemberActionKind.Leave)
+        {
+            try
+            {
+                _busy = true;
+                _message = string.Empty;
+                StateHasChanged();
+
+                await cloudLogin.LeaveWorkspace(workspaceId);
+                CancelMemberAction();
+
+                if (OnLeft.HasDelegate)
+                    await OnLeft.InvokeAsync();
+                else
+                    await OnDeleted.InvokeAsync();
+            }
+            catch (Exception exception)
+            {
+                _message = exception.Message;
+                _success = false;
+                CancelMemberAction();
+                ErrorCenter?.Report($"{WorkspaceLabel} — leaving the {WorkspaceLabelLower}", exception.Message, exception);
+            }
+            finally
+            {
+                _busy = false;
+                StateHasChanged();
+            }
+
+            return;
+        }
+
+        CancelMemberAction();
+
+        if (kind == MemberActionKind.MakeOwner)
+            await Submit($"{member.Label} is now an owner.", () => cloudLogin.AddWorkspaceOwner(workspaceId, member.UserId));
+        else if (kind == MemberActionKind.RemoveOwner)
+            await Submit(IsMe(member) ? "You're no longer an owner." : $"{member.Label} is no longer an owner.",
+                () => cloudLogin.RemoveWorkspaceOwner(workspaceId, member.UserId));
+        else
+            await Submit($"{member.Label} was removed.", () => cloudLogin.RemoveWorkspaceMember(workspaceId, member.UserId));
+    }
 
     [CascadingParameter] private AccountErrorCenter? ErrorCenter { get; set; }
 
@@ -442,6 +645,23 @@
         _inviteRecipient = string.Empty;
         _message = string.Empty;
     }
+
+    private bool _confirmingArchive;
+
+    private void StartArchive()
+    {
+        _confirmingArchive = true;
+        _message = string.Empty;
+    }
+
+    private async Task ConfirmArchive()
+    {
+        _confirmingArchive = false;
+        await Submit($"{WorkspaceLabel} archived. You can restore it any time.", () => cloudLogin.ArchiveWorkspace(WorkspaceEntity.Id));
+    }
+
+    private async Task Restore()
+        => await Submit($"{WorkspaceLabel} restored.", () => cloudLogin.UnarchiveWorkspace(WorkspaceEntity.Id));
 
     private void StartDelete()
     {
@@ -566,15 +786,16 @@
 
     /// <summary>
     /// A stand-in for the workspace as the server last returned it, carrying only the
-    /// system-owned fields (Id, OwnerUserId, CreatedOn) that <see cref="WorkspaceEntity"/>'s
+    /// system-owned fields (Id, CreatedOn, archive state) that <see cref="WorkspaceEntity"/>'s
     /// <c>ToContract</c> preserves rather than sending back from the edit buffer.
     /// </summary>
     private CloudWorkspace OriginalContract() => new()
     {
         Id = WorkspaceEntity.Id,
         Name = WorkspaceEntity.Name,
-        OwnerUserId = WorkspaceEntity.OwnerUserId,
-        CreatedOn = WorkspaceEntity.CreatedOn
+        CreatedOn = WorkspaceEntity.CreatedOn,
+        ArchivedOn = WorkspaceEntity.ArchivedOn,
+        ArchivedByUserId = WorkspaceEntity.ArchivedByUserId
     };
 
     private async Task Navigate(string tab) => await OnNavigateToTab.InvokeAsync(tab);

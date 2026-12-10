@@ -9,7 +9,10 @@ public sealed record CloudWorkspaceDetail
 {
     public required CloudWorkspace Workspace { get; init; }
 
-    /// <summary>The caller owns this workspace.</summary>
+    /// <summary>The signed-in user this detail was prepared for, so the UI can tell their own row apart.</summary>
+    public Guid CurrentUserId { get; init; }
+
+    /// <summary>The caller is an active owner of this workspace (one of possibly several).</summary>
     public bool IsOwner { get; init; }
 
     /// <summary>The caller may edit the workspace's profile and billing contact details.</summary>

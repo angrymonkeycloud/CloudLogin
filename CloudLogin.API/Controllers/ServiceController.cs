@@ -79,6 +79,81 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
         }
     }
 
+    /// <summary>
+    /// Makes an active member an owner on behalf of <see cref="CloudLoginServiceWorkspaceOwnerRequest.CallerUserId"/>,
+    /// the backend's own signed-in user. The ownership rules apply to that user: only an active owner may grant
+    /// ownership (403 otherwise), only to an active member, within the new owner's allowance (409 otherwise).
+    /// </summary>
+    [HttpPost("Workspaces/{workspaceId:guid}/Owners")]
+    public async Task<ActionResult<CloudWorkspaceMember>> AddWorkspaceOwner(Guid workspaceId, [FromBody] CloudLoginServiceWorkspaceOwnerRequest request)
+    {
+        if (request.UserId == Guid.Empty || request.CallerUserId == Guid.Empty)
+            return BadRequest("UserId and CallerUserId are required.");
+
+        return await OwnershipChange(async () => Ok(await _server.AddWorkspaceOwnerAsService(workspaceId, request.UserId, request.CallerUserId)));
+    }
+
+    /// <summary>
+    /// Takes ownership away from <paramref name="userId"/> on behalf of <paramref name="callerUserId"/>; the
+    /// member stays with the Admin role. 409 while it would leave no other active owner.
+    /// </summary>
+    [HttpDelete("Workspaces/{workspaceId:guid}/Owners/{userId:guid}")]
+    public async Task<ActionResult<CloudWorkspaceMember>> RemoveWorkspaceOwner(Guid workspaceId, Guid userId, [FromQuery] Guid callerUserId)
+    {
+        if (callerUserId == Guid.Empty)
+            return BadRequest("callerUserId is required.");
+
+        return await OwnershipChange(async () => Ok(await _server.RemoveWorkspaceOwnerAsService(workspaceId, userId, callerUserId)));
+    }
+
+    /// <summary>
+    /// Whether the workspace can be deleted now: <c>Blockers</c>, <c>Reasons</c>, <c>ArchivedOn</c>, and
+    /// <c>DeletableOn</c>. Workspaces are archived rather than deleted, and become deletable only after
+    /// staying archived for <see cref="CloudWorkspaceArchivePolicy.YearsBeforeDeletion"/> years.
+    /// </summary>
+    [HttpGet("Workspaces/{workspaceId:guid}/DeletionReport")]
+    public async Task<ActionResult<CloudWorkspaceDeletionReport>> GetWorkspaceDeletionReport(Guid workspaceId)
+    {
+        try
+        {
+            CloudWorkspaceDeletionReport? report = await _server.GetWorkspaceDeletionReportAsService(workspaceId);
+
+            return report == null ? NotFound() : Ok(report);
+        }
+        catch
+        {
+            return Problem();
+        }
+    }
+
+    private async Task<ActionResult> OwnershipChange(Func<Task<ActionResult>> change)
+    {
+        try
+        {
+            return await change();
+        }
+        catch (CloudWorkspaceOwnershipException exception)
+        {
+            return Conflict(exception.Message);
+        }
+        catch (CloudWorkspaceLimitReachedException exception)
+        {
+            return Conflict(exception.Message);
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            return StatusCode(403, exception.Message);
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+        catch
+        {
+            return Problem();
+        }
+    }
+
     [HttpGet("Users")]
     public async Task<ActionResult<List<CloudUser>>> GetAllUsers()
     {
@@ -190,7 +265,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
             if (string.IsNullOrWhiteSpace(name))
                 return BadRequest("A workspace needs a Name.");
 
-            if (!values.TryGetValue(nameof(CloudWorkspace.OwnerUserId), out JsonElement ownerValue)
+            if (!values.TryGetValue("OwnerUserId", out JsonElement ownerValue)
                 || !Guid.TryParse(Text(ownerValue), out Guid ownerUserId))
                 return BadRequest("A workspace needs an OwnerUserId: the CloudLogin user who will own it.");
 
@@ -198,7 +273,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
                 return BadRequest($"OwnerUserId '{ownerUserId}' is not a CloudLogin user.");
 
             Dictionary<string, JsonElement> profile = values
-                .Where(pair => pair.Key is not (nameof(CloudWorkspace.Name) or nameof(CloudWorkspace.OwnerUserId)))
+                .Where(pair => pair.Key is not (nameof(CloudWorkspace.Name) or "OwnerUserId"))
                 .ToDictionary(pair => pair.Key, pair => pair.Value);
 
             // Validated before anything is created, so a rejected field never leaves a half-made

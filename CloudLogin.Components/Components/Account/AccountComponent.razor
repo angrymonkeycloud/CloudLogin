@@ -61,7 +61,8 @@
                             <div class="rail-group">
                                 <AccountComponent_WorkspacePicker CurrentWorkspaceId="activeWorkspaceId"
                                                                     Workspaces="myWorkspaces"
-                                                                      CurrentUserId="CurrentUser.Id"
+                                                                    CurrentUserId="CurrentUser.Id"
+                                                                    OwnedWorkspaceIds="ownedWorkspaceIds"
                                                                     AccountLabel="@GetPrimaryEmail()"
                                                                     BasePath="@BasePath"
                                                                     WorkspaceLabel="@WorkspaceLabel"
@@ -363,6 +364,7 @@ else
     private string activeTab = "Overview";
 
     private List<CloudWorkspaceModel> myWorkspaces = [];
+    private HashSet<Guid> ownedWorkspaceIds = [];
 
     /// <summary>The workspace currently in context. Null means the user's personal account.</summary>
     private Guid? activeWorkspaceId;
@@ -571,7 +573,10 @@ else
     private async Task RefreshWorkspaces()
     {
         if (EnableWorkspaces)
+        {
             myWorkspaces = [.. (await cloudLogin.GetMyWorkspaces()).Select(workspace => workspace.ToModel())];
+            ownedWorkspaceIds = [.. (await cloudLogin.GetMyWorkspaceMemberships()).Where(member => member.IsOwner).Select(member => member.WorkspaceId)];
+        }
     }
 
     private void ToggleNav() => navOpen = !navOpen;

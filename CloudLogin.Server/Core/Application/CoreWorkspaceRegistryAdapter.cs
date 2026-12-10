@@ -10,7 +10,8 @@ public sealed class CoreWorkspaceRegistryAdapter(
     IWorkspaceRepository workspaces,
     IWorkspaceAccessRepository access,
     IdentityNormalization normalization,
-    CloudLoginWebConfiguration configuration) : ICloudLoginWorkspaceRegistry
+    CloudLoginWebConfiguration configuration,
+    ICloudLoginEventPublisher? eventPublisher = null) : ICloudLoginWorkspaceRegistry
 {
     private WorkspaceConfiguration Options => configuration.Workspace ?? new WorkspaceConfiguration();
 
@@ -169,38 +170,114 @@ public sealed class CoreWorkspaceRegistryAdapter(
         if (!WorkspaceRolePolicy.IsActiveOwner(membership))
             throw new UnauthorizedAccessException("Only an owner may delete this workspace.");
 
+        WorkspaceDocument workspace = await workspaces.GetAsync(workspaceId, cancellationToken)
+            ?? throw new KeyNotFoundException($"Workspace '{workspaceId}' was not found.");
         IReadOnlyList<CloudWorkspaceMember> members =
             await GetMembersAsync(workspaceId, cancellationToken);
-        return new CloudWorkspaceDeletionReport
-        {
-            WorkspaceId = workspaceId,
-            Blockers = CloudWorkspaceDeletionBlockers.None,
-            OtherMemberCount = members.Count(member => member.UserId != callerUserId),
-            Reasons = []
-        };
+        return service.GetDeletionReport(workspace, members.Count(member => member.UserId != callerUserId));
     }
 
     public Task DeleteAsync(
         Guid workspaceId, Guid callerUserId, CancellationToken cancellationToken = default) =>
         service.DeleteWorkspaceAsync(workspaceId, callerUserId, cancellationToken);
 
-    private async Task<CloudWorkspace> ToLegacyAsync(
-        WorkspaceDocument workspace, CancellationToken cancellationToken)
-    {
-        WorkspaceAccessDocument? primaryOwner =
-            (await access.GetAllForWorkspaceAsync(Guid.Parse(workspace.Id), cancellationToken))
-            .Where(WorkspaceRolePolicy.IsActiveOwner)
-            .OrderBy(item => item.CreatedOn)
-            .ThenBy(item => item.UserId, StringComparer.Ordinal)
-            .FirstOrDefault();
+    public Task<CloudWorkspace> ArchiveAsync(Guid workspaceId, Guid callerUserId, CancellationToken cancellationToken = default)
+        => SetArchivedAsync(workspaceId, callerUserId, archive: true, cancellationToken);
 
+    public Task<CloudWorkspace> UnarchiveAsync(Guid workspaceId, Guid callerUserId, CancellationToken cancellationToken = default)
+        => SetArchivedAsync(workspaceId, callerUserId, archive: false, cancellationToken);
+
+    private async Task<CloudWorkspace> SetArchivedAsync(Guid workspaceId, Guid callerUserId, bool archive, CancellationToken cancellationToken)
+    {
+        (WorkspaceDocument workspace, bool changed) =
+            await service.SetArchivedAsync(workspaceId, archive, callerUserId, cancellationToken);
+
+        if (changed && eventPublisher is not null)
+            await eventPublisher.PublishAsync(CloudLoginEvent.Create(
+                archive ? "Workspace.Archived" : "Workspace.Unarchived", "Workspace", workspaceId,
+                archive ? "Archived" : "Unarchived",
+                new { WorkspaceId = workspaceId, workspace.ArchivedOn, ChangedByUserId = callerUserId }),
+                cancellationToken);
+
+        return await ToLegacyAsync(workspace, cancellationToken);
+    }
+
+    public async Task<CloudWorkspaceMember> AddOwnerAsync(
+        Guid workspaceId, Guid userId, Guid callerUserId, CancellationToken cancellationToken = default)
+    {
+        WorkspaceAccessDocument? target = await service.GetMembershipAsync(workspaceId, userId, cancellationToken);
+        bool wasOwner = target is not null && WorkspaceRolePolicy.IsActiveOwner(target);
+
+        // The ownership cap is checked only for a real change by an allowed caller, so a refusal
+        // the service raises anyway (not an owner, not an active member) is never reported as a limit.
+        if (target is not null && !wasOwner && WorkspaceRolePolicy.IsActiveMember(target)
+            && await service.GetMembershipAsync(workspaceId, callerUserId, cancellationToken) is { } caller
+            && WorkspaceRolePolicy.CanManageOwners(caller))
+        {
+            CloudWorkspaceQuota quota = await GetQuotaAsync(userId, cancellationToken);
+            if (quota.RemainingOwned <= 0)
+                throw new CloudWorkspaceLimitReachedException(
+                    CloudWorkspaceLimitKinds.Owned, quota.MaxOwned, Options.SingularLabel, Options.PluralLabel);
+        }
+
+        WorkspaceAccessDocument owner = await service.AddOwnerAsync(workspaceId, userId, callerUserId, cancellationToken);
+
+        if (!wasOwner)
+            await PublishAsync("Workspace.OwnerAdded", "OwnerAdded", workspaceId, userId, callerUserId, cancellationToken);
+
+        return ToLegacy(owner);
+    }
+
+    public async Task<CloudWorkspaceMember> RemoveOwnerAsync(
+        Guid workspaceId, Guid userId, Guid callerUserId, CancellationToken cancellationToken = default)
+    {
+        WorkspaceAccessDocument? target = await service.GetMembershipAsync(workspaceId, userId, cancellationToken);
+        bool wasOwner = target?.Roles.Contains(WorkspaceRoles.Owner, StringComparer.OrdinalIgnoreCase) == true;
+
+        WorkspaceAccessDocument member = await service.RemoveOwnerAsync(workspaceId, userId, callerUserId, cancellationToken);
+
+        if (wasOwner)
+            await PublishAsync("Workspace.OwnerRemoved", "OwnerRemoved", workspaceId, userId, callerUserId, cancellationToken);
+
+        return ToLegacy(member);
+    }
+
+    public async Task RemoveMemberAsync(
+        Guid workspaceId, Guid userId, Guid callerUserId, CancellationToken cancellationToken = default)
+    {
+        await service.RemoveMemberAsync(workspaceId, userId, callerUserId, cancellationToken);
+        await PublishAsync("Workspace.MemberRemoved", "MemberRemoved", workspaceId, userId, callerUserId, cancellationToken);
+    }
+
+    private async Task PublishAsync(
+        string eventType, string action, Guid workspaceId, Guid userId, Guid callerUserId, CancellationToken cancellationToken)
+    {
+        if (eventPublisher is null)
+            return;
+
+        await eventPublisher.PublishAsync(CloudLoginEvent.Create(
+            eventType, "Workspace", workspaceId, action,
+            new { WorkspaceId = workspaceId, UserId = userId, ChangedByUserId = callerUserId }),
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// The workspace profile only. Owners are not projected onto it: they are members holding the
+    /// Owner role in the <c>WorkspaceAccess</c> container, read through <see cref="GetMembersAsync"/>.
+    /// </summary>
+    private static Task<CloudWorkspace> ToLegacyAsync(
+        WorkspaceDocument workspace, CancellationToken cancellationToken) => Task.FromResult(ToContract(workspace));
+
+    private static CloudWorkspace ToContract(WorkspaceDocument workspace)
+    {
         return new CloudWorkspace
         {
             Id = Guid.Parse(workspace.Id),
             Name = workspace.Name,
-            OwnerUserId = Guid.TryParse(primaryOwner?.UserId, out Guid ownerId) ? ownerId : Guid.Empty,
             CreatedOn = workspace.CreatedOn,
             UpdatedOn = workspace.UpdatedOn,
+            ArchivedOn = workspace.ArchivedOn,
+            ArchivedByUserId = Guid.TryParse(workspace.ArchivedByUserId, out Guid archivedBy) ? archivedBy : null,
             LegalName = workspace.LegalName,
             AdditionalBillingInformation = workspace.AdditionalBillingInformation,
             BillingEmail = workspace.BillingEmail,
@@ -235,8 +312,13 @@ public sealed class CoreWorkspaceRegistryAdapter(
     {
         WorkspaceId = Guid.Parse(membership.WorkspaceId),
         UserId = Guid.Parse(membership.UserId!),
-        State = Enum.TryParse(membership.State.ToString(), out CloudWorkspaceMembershipStates state)
-            ? state : CloudWorkspaceMembershipStates.Active,
+        State = membership.State switch
+        {
+            WorkspaceAccessStates.Active => CloudWorkspaceMembershipStates.Active,
+            WorkspaceAccessStates.Pending => CloudWorkspaceMembershipStates.Invited,
+            WorkspaceAccessStates.Disabled => CloudWorkspaceMembershipStates.Suspended,
+            _ => CloudWorkspaceMembershipStates.Removed
+        },
         Roles = membership.Roles,
         IsOwner = WorkspaceRolePolicy.IsActiveOwner(membership),
         JoinedOn = membership.CreatedOn

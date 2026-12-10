@@ -59,6 +59,7 @@ for ports and how to sign in.
 | `AngryMonkey.CloudLogin.Aspire.Hosting` | [![NuGet](https://img.shields.io/nuget/v/AngryMonkey.CloudLogin.Aspire.Hosting?style=flat-square&logo=nuget)](https://www.nuget.org/packages/AngryMonkey.CloudLogin.Aspire.Hosting) | [![Downloads](https://img.shields.io/nuget/dt/AngryMonkey.CloudLogin.Aspire.Hosting?style=flat-square&logo=nuget)](https://www.nuget.org/packages/AngryMonkey.CloudLogin.Aspire.Hosting) | AppHost-side: adds CloudLogin to a .NET Aspire distributed application |
 | `AngryMonkey.CloudLogin.Aspire` | [![NuGet](https://img.shields.io/nuget/v/AngryMonkey.CloudLogin.Aspire?style=flat-square&logo=nuget)](https://www.nuget.org/packages/AngryMonkey.CloudLogin.Aspire) | [![Downloads](https://img.shields.io/nuget/dt/AngryMonkey.CloudLogin.Aspire?style=flat-square&logo=nuget)](https://www.nuget.org/packages/AngryMonkey.CloudLogin.Aspire) | Server-side: binds the config an Aspire AppHost wires (see [Aspire integration](#aspire-integration)) |
 | `AngryMonkey.CloudLogin.Connectors` | [![NuGet](https://img.shields.io/nuget/v/AngryMonkey.CloudLogin.Connectors?style=flat-square&logo=nuget)](https://www.nuget.org/packages/AngryMonkey.CloudLogin.Connectors) | [![Downloads](https://img.shields.io/nuget/dt/AngryMonkey.CloudLogin.Connectors?style=flat-square&logo=nuget)](https://www.nuget.org/packages/AngryMonkey.CloudLogin.Connectors) | Let AI apps and other connectors (Claude, ChatGPT, editors) connect to a person's account on your service by signing in: OAuth 2.1 with PKCE, self-registering apps and MCP discovery, with consent on your own page |
+| `AngryMonkey.CloudLogin.Mcp` | [![NuGet](https://img.shields.io/nuget/v/AngryMonkey.CloudLogin.Mcp?style=flat-square&logo=nuget)](https://www.nuget.org/packages/AngryMonkey.CloudLogin.Mcp) | [![Downloads](https://img.shields.io/nuget/dt/AngryMonkey.CloudLogin.Mcp?style=flat-square&logo=nuget)](https://www.nuget.org/packages/AngryMonkey.CloudLogin.Mcp) | An MCP server for a CloudLogin site: AI apps connect to a person's account and act as them, with exactly their permissions (see [docs/mcp.md](docs/mcp.md)) |
 
 ## Architecture
 
@@ -179,14 +180,29 @@ workspace instead of the user. `GetWorkspaceDetail(id)`
 returns all of it in one call and answers `null` for non-members, so an identifier alone
 never reveals someone else's workspace.
 
-Reading a workspace's detail requires membership; editing its profile requires its
+Reading a workspace's detail requires membership; editing its profile requires an
 owner or a member holding the `Admin` role. Deleting it
-requires the owner.
+requires an owner.
 
-Deleting a workspace removes its memberships and invitations in one operation and
-publishes `Workspace.Deleted`. `GetDeletionReportAsync` returns ahead of time the
-other-member count the account page shows in its confirmation; since no commercial
-records live in CloudLogin, nothing here blocks deletion. Custom
+A workspace can have several owners. Any active owner can make another active member an
+owner (`AddWorkspaceOwner`) or take ownership away (`RemoveWorkspaceOwner`, which keeps the
+person as an Admin); an owner can leave or step down only while another active owner remains,
+so the last active owner can never be removed. Ownership lives on the membership
+(`CloudWorkspaceMember.IsOwner`), so every application reading members from CloudLogin sees the
+same owners. The workspace record has no owner field: read owners from its members. The
+account page's members list offers these actions with a confirmation, and the service channel
+exposes `POST`/`DELETE CloudLogin/Service/Workspaces/{id}/Owners`. Rules, endpoints, and events:
+[docs/account-registry.md](docs/account-registry.md#workspace-owners).
+
+Workspaces are archived, not deleted. An owner archives a workspace (`ArchiveWorkspace`,
+`Workspace.Archived`); it stays readable, keeps its members, and can be restored any time
+(`UnarchiveWorkspace`, `Workspace.Unarchived`). `CloudWorkspace.ArchivedOn` tells applications,
+including over the service channel, that it is archived. Deletion opens only after a workspace has
+stayed archived for `CloudWorkspaceArchivePolicy.YearsBeforeDeletion` (2) years; until then
+`GetDeletionReportAsync` says why (`Blockers`, `Reasons`, `DeletableOn`) and `DeleteAsync` refuses
+with `CloudWorkspaceDeletionBlockedException`. Deleting then removes its memberships and
+invitations in one operation and publishes `Workspace.Deleted`. Details:
+[docs/account-registry.md](docs/account-registry.md#archiving-and-deletion). Custom
 `ICloudLoginAccountStore` implementations written before deletion existed keep
 compiling: the removal members carry default implementations that report the store
 does not support deletion. Implement them to let owners delete their workspaces.

@@ -19,7 +19,9 @@
     gap: 12px;
     width: 100%;
     min-height: 50px;
-    padding: 0 13px;
+    // The collapsed rail shows the mark alone, centred on the icons under it.
+    justify-content: center;
+    padding: 0;
     border: 1px solid transparent;
     border-radius: 9px;
     background: transparent;
@@ -62,11 +64,12 @@
     height: 15px;
 }
 
-// Shown/hidden state comes from the shared ".tab-label" rule (AccountComponent.razor.less):
-// display:none by default, display:block once the rail is expanded or at desktop width.
-// Matching ".profile-mini-copy" above it, the two lines are block-level so they stack without
+// Hidden while the rail is collapsed, shown once it is expanded or at desktop width (see the end
+// of this file). AccountComponent's own ".tab-label" rule cannot do it: its CSS is isolated, so it
+// never reaches elements this component renders. Matching ".profile-mini-copy" above it, the two lines are block-level so they stack without
 // needing this container itself to be a flex box.
 .workspace-trigger-copy {
+    display: none;
     flex: 1 1 auto;
     min-width: 0;
 }
@@ -91,6 +94,7 @@
 }
 
 .workspace-trigger-chevron {
+    display: none;
     flex: 0 0 14px;
     width: 14px;
     height: 14px;
@@ -151,6 +155,18 @@
     to {
         opacity: 1;
         transform: translateY(0);
+    }
+}
+
+.account-management .sidebar._open {
+    .workspace-trigger {
+        justify-content: flex-start;
+        padding: 0 12px;
+    }
+
+    .workspace-trigger-copy,
+    .workspace-trigger-chevron {
+        display: block;
     }
 }
 
@@ -410,7 +426,13 @@
 
 @media @media-large {
     .workspace-trigger {
+        justify-content: flex-start;
         padding: 0 12px;
+    }
+
+    .workspace-trigger-copy,
+    .workspace-trigger-chevron {
+        display: block;
     }
 
     .workspace-menu {

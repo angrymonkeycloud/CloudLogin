@@ -222,6 +222,12 @@ public class CloudLoginWeb
         app.UseRouting();
         app.UseCloudLoginSecurity();
         app.UseAuthentication();
+
+        // Features the site switched on from its services (the MCP server, for one) add their own
+        // middleware and endpoints here, after authentication has read the cookie.
+        foreach (ICloudLoginSiteModule module in app.Services.GetServices<ICloudLoginSiteModule>())
+            module.Configure(app);
+
         app.UseAntiforgery();
         app.UseAuthorization();
         app.MapControllers();

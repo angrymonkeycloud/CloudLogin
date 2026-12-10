@@ -44,6 +44,23 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
         }
     }
 
+    [HttpGet("Workspaces/Memberships")]
+    [Authorize]
+    public async Task<ActionResult<List<CloudWorkspaceMember>>> CloudWorkspaceMemberships()
+    {
+        if (Configuration.Workspace is null)
+            return NotFound();
+
+        try
+        {
+            return Ok(await _server.GetMyWorkspaceMemberships());
+        }
+        catch
+        {
+            return Problem();
+        }
+    }
+
     [HttpGet("Workspaces/{workspaceId:guid}/Detail")]
     [Authorize]
     public async Task<ActionResult<CloudWorkspaceDetail>> CloudWorkspaceDetail(Guid workspaceId)
@@ -191,4 +208,108 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
         }
     }
 
+    /// <summary>Archives a workspace the signed-in user owns. Workspaces are archived rather than deleted.</summary>
+    [HttpPost("Workspaces/{workspaceId:guid}/Archive")]
+    [Authorize]
+    public async Task<ActionResult<CloudWorkspace>> ArchiveWorkspace(Guid workspaceId)
+    {
+        if (Configuration.Workspace is null)
+            return NotFound();
+
+        return await WorkspaceMembershipChange(async () => Ok(await _server.ArchiveWorkspace(workspaceId)));
+    }
+
+    /// <summary>Restores an archived workspace the signed-in user owns.</summary>
+    [HttpPost("Workspaces/{workspaceId:guid}/Unarchive")]
+    [Authorize]
+    public async Task<ActionResult<CloudWorkspace>> UnarchiveWorkspace(Guid workspaceId)
+    {
+        if (Configuration.Workspace is null)
+            return NotFound();
+
+        return await WorkspaceMembershipChange(async () => Ok(await _server.UnarchiveWorkspace(workspaceId)));
+    }
+
+    /// <summary>Makes an active member an owner. The signed-in user must be an active owner.</summary>
+    [HttpPost("Workspaces/{workspaceId:guid}/Owners")]
+    [Authorize]
+    public async Task<ActionResult<CloudWorkspaceMember>> AddWorkspaceOwner(Guid workspaceId, [FromBody] CloudLoginWorkspaceOwnerRequest request)
+    {
+        if (Configuration.Workspace is null)
+            return NotFound();
+
+        return await WorkspaceMembershipChange(async () => Ok(await _server.AddWorkspaceOwner(workspaceId, request.UserId)));
+    }
+
+    /// <summary>Takes ownership away from an owner, who stays a member with the Admin role.</summary>
+    [HttpDelete("Workspaces/{workspaceId:guid}/Owners/{userId:guid}")]
+    [Authorize]
+    public async Task<ActionResult<CloudWorkspaceMember>> RemoveWorkspaceOwner(Guid workspaceId, Guid userId)
+    {
+        if (Configuration.Workspace is null)
+            return NotFound();
+
+        return await WorkspaceMembershipChange(async () => Ok(await _server.RemoveWorkspaceOwner(workspaceId, userId)));
+    }
+
+    [HttpDelete("Workspaces/{workspaceId:guid}/Members/{userId:guid}")]
+    [Authorize]
+    public async Task<ActionResult> RemoveWorkspaceMember(Guid workspaceId, Guid userId)
+    {
+        if (Configuration.Workspace is null)
+            return NotFound();
+
+        return await WorkspaceMembershipChange(async () =>
+        {
+            await _server.RemoveWorkspaceMember(workspaceId, userId);
+            return NoContent();
+        });
+    }
+
+    [HttpPost("Workspaces/{workspaceId:guid}/Leave")]
+    [Authorize]
+    public async Task<ActionResult> LeaveWorkspace(Guid workspaceId)
+    {
+        if (Configuration.Workspace is null)
+            return NotFound();
+
+        return await WorkspaceMembershipChange(async () =>
+        {
+            await _server.LeaveWorkspace(workspaceId);
+            return NoContent();
+        });
+    }
+
+    /// <summary>
+    /// Runs one membership or ownership change and answers a refusal the user can act on (the last
+    /// active owner, an invited member, a reached ownership limit) as a 409 whose detail the account
+    /// UI shows as-is.
+    /// </summary>
+    private async Task<ActionResult> WorkspaceMembershipChange(Func<Task<ActionResult>> change)
+    {
+        try
+        {
+            return await change();
+        }
+        catch (CloudWorkspaceOwnershipException exception)
+        {
+            return Problem(detail: exception.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (CloudWorkspaceLimitReachedException exception)
+        {
+            return Problem(detail: exception.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+        catch
+        {
+            return Problem();
+        }
+    }
 }

@@ -54,6 +54,7 @@
     <BuildType Solution="Release_Server|Any CPU" Project="Release" />
   </Project>
   <Project Path="CloudLogin.Connectors/CloudLogin.Connectors.csproj" />
+  <Project Path="CloudLogin.Mcp/CloudLogin.Mcp.csproj" />
   <Project Path="CloudLogin.Contracts/CloudLogin.Contracts.csproj">
     <BuildType Solution="Release_Server|Any CPU" Project="Release" />
   </Project>

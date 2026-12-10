@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		CloudLogin's MCP server: an AI app (Claude, ChatGPT, an editor) connects to a person's CloudLogin account by signing in -
+		the person allows it on the site's /connect-ai page, to read or to read and change - and every tool then runs as that
+		person through the same CloudLogin server code the account page uses, so the app can do exactly what the person can.
+		A CloudLogin site switches it on with builder.AddCloudLoginMcp(); CloudLoginWeb.InitApp maps it.
+	-->
+	<PropertyGroup>
+		<TargetFramework>net11.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<AssemblyName>AngryMonkey.CloudLogin.Mcp</AssemblyName>
+		<RootNamespace>AngryMonkey.CloudLogin.Mcp</RootNamespace>
+		<Product>Cloud Login MCP</Product>
+		<Authors>Angry Monkey</Authors>
+		<Company>Angry Monkey</Company>
+		<AssemblyVersion>$(PackageVersion)</AssemblyVersion>
+		<FileVersion>$(PackageVersion)</FileVersion>
+		<Version>2.3.3</Version>
+		<PackageIcon>amc-logo.png</PackageIcon>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<Description>An MCP server for a CloudLogin site: AI apps connect to a person's account by signing in, and act as that person - their profile, workspaces, members, owners, invitations, archiving, devices and sign-in history - with exactly the permissions the person has.</Description>
+		<PackageTags>cloudlogin;mcp;ai;connectors;aspnetcore;angrymonkey</PackageTags>
+		<Configurations>Debug;Release</Configurations>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\CloudLogin.Server\CloudLogin.Server.csproj" />
+		<ProjectReference Include="..\CloudLogin.Connectors\CloudLogin.Connectors.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="CloudLogin.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="..\CloudLogin.Connectors\amc-logo.png" Pack="True" PackagePath="" Link="amc-logo.png" />
+		<None Include="..\README.md" Pack="True" PackagePath="\" Link="README.md" />
+	</ItemGroup>
+
+</Project>

@@ -719,6 +719,16 @@ public class CloudLoginClient : ICloudLogin
             ?? new CloudWorkspaceQuota { Owned = 0, MaxOwned = 0, Total = 0, MaxTotal = 0 };
     }
 
+    public async Task<List<CloudWorkspaceMember>> GetMyWorkspaceMemberships()
+    {
+        HttpResponseMessage message = await HttpServer.GetAsync($"{AccountRoute}/Workspaces/Memberships");
+
+        if (!message.IsSuccessStatusCode)
+            return [];
+
+        return await message.Content.ReadFromJsonAsync<List<CloudWorkspaceMember>>(CloudLoginSerialization.Options) ?? [];
+    }
+
     public async Task<CloudWorkspaceDetail?> GetWorkspaceDetail(Guid workspaceId)
     {
         HttpResponseMessage message = await HttpServer.GetAsync($"{AccountRoute}/Workspaces/{workspaceId}/Detail");
@@ -768,6 +778,57 @@ public class CloudLoginClient : ICloudLogin
 
         if (!message.IsSuccessStatusCode)
             throw await AccountFailure(message, "We couldn't delete that workspace.");
+    }
+
+    public Task<CloudWorkspace> ArchiveWorkspace(Guid workspaceId) => SetArchived(workspaceId, "Archive", "We couldn't archive that workspace.");
+
+    public Task<CloudWorkspace> UnarchiveWorkspace(Guid workspaceId) => SetArchived(workspaceId, "Unarchive", "We couldn't restore that workspace.");
+
+    private async Task<CloudWorkspace> SetArchived(Guid workspaceId, string action, string fallback)
+    {
+        HttpResponseMessage message = await HttpServer.PostAsync($"{AccountRoute}/Workspaces/{workspaceId}/{action}", content: null);
+
+        if (!message.IsSuccessStatusCode)
+            throw await AccountFailure(message, fallback);
+
+        return (await message.Content.ReadFromJsonAsync<CloudWorkspace>(CloudLoginSerialization.Options))!;
+    }
+
+    public async Task<CloudWorkspaceMember> AddWorkspaceOwner(Guid workspaceId, Guid userId)
+    {
+        HttpContent content = JsonContent.Create(new CloudLoginWorkspaceOwnerRequest(userId), options: CloudLoginSerialization.Options);
+        HttpResponseMessage message = await HttpServer.PostAsync($"{AccountRoute}/Workspaces/{workspaceId}/Owners", content);
+
+        if (!message.IsSuccessStatusCode)
+            throw await AccountFailure(message, "We couldn't make that member an owner.");
+
+        return (await message.Content.ReadFromJsonAsync<CloudWorkspaceMember>(CloudLoginSerialization.Options))!;
+    }
+
+    public async Task<CloudWorkspaceMember> RemoveWorkspaceOwner(Guid workspaceId, Guid userId)
+    {
+        HttpResponseMessage message = await HttpServer.DeleteAsync($"{AccountRoute}/Workspaces/{workspaceId}/Owners/{userId}");
+
+        if (!message.IsSuccessStatusCode)
+            throw await AccountFailure(message, "We couldn't remove that owner.");
+
+        return (await message.Content.ReadFromJsonAsync<CloudWorkspaceMember>(CloudLoginSerialization.Options))!;
+    }
+
+    public async Task RemoveWorkspaceMember(Guid workspaceId, Guid userId)
+    {
+        HttpResponseMessage message = await HttpServer.DeleteAsync($"{AccountRoute}/Workspaces/{workspaceId}/Members/{userId}");
+
+        if (!message.IsSuccessStatusCode)
+            throw await AccountFailure(message, "We couldn't remove that member.");
+    }
+
+    public async Task LeaveWorkspace(Guid workspaceId)
+    {
+        HttpResponseMessage message = await HttpServer.PostAsync($"{AccountRoute}/Workspaces/{workspaceId}/Leave", content: null);
+
+        if (!message.IsSuccessStatusCode)
+            throw await AccountFailure(message, "We couldn't take you out of that workspace.");
     }
 
     /// <summary>

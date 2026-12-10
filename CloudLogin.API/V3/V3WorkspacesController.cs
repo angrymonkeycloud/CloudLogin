@@ -298,6 +298,11 @@ public sealed class V3WorkspacesController(CloudLoginWebConfiguration configurat
             await workspaces.DeleteWorkspaceAsync(workspaceId, userId.Value);
             return NoContent();
         }
+        catch (CloudWorkspaceDeletionBlockedException exception)
+        {
+            // Workspaces are archived, not deleted, until the archive has aged.
+            return Problem(detail: exception.Message, statusCode: 409);
+        }
         catch (WorkspacePermissionException)
         {
             return Forbid();

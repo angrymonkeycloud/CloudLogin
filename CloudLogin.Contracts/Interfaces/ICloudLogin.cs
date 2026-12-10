@@ -105,6 +105,9 @@ public interface ICloudLogin
     /// <summary>How many workspaces the signed-in user owns and belongs to, against the host's configured caps.</summary>
     Task<CloudWorkspaceQuota> GetMyWorkspaceQuota();
 
+    /// <summary>The signed-in user's own membership row in each workspace they belong to (roles, IsOwner, state).</summary>
+    Task<List<CloudWorkspaceMember>> GetMyWorkspaceMemberships();
+
     /// <summary>Creates a new workspace owned by the signed-in user. Throws <see cref="CloudWorkspaceLimitReachedException"/> once the user's allowance is used up.</summary>
     Task<CloudWorkspace> CreateWorkspace(string name);
 
@@ -120,8 +123,39 @@ public interface ICloudLogin
     /// </summary>
     Task<CloudWorkspaceDetail?> GetWorkspaceDetail(Guid workspaceId);
 
-    /// <summary>Deletes a workspace the signed-in user owns, along with its memberships and invitations.</summary>
+    /// <summary>
+    /// Deletes a workspace the signed-in user owns, along with its memberships and invitations. Refused with
+    /// <see cref="CloudWorkspaceDeletionBlockedException"/> unless it has stayed archived for
+    /// <see cref="CloudWorkspaceArchivePolicy.YearsBeforeDeletion"/> years; archive it instead.
+    /// </summary>
     Task DeleteWorkspace(Guid workspaceId);
+
+    /// <summary>Archives a workspace the signed-in user owns. It stays readable, keeps its members, and can be restored.</summary>
+    Task<CloudWorkspace> ArchiveWorkspace(Guid workspaceId);
+
+    /// <summary>Restores an archived workspace the signed-in user owns.</summary>
+    Task<CloudWorkspace> UnarchiveWorkspace(Guid workspaceId);
+
+    /// <summary>
+    /// Makes an active member of the workspace an owner. The signed-in user must be an active owner; the new
+    /// owner's ownership allowance applies. A workspace can have several owners.
+    /// </summary>
+    Task<CloudWorkspaceMember> AddWorkspaceOwner(Guid workspaceId, Guid userId);
+
+    /// <summary>
+    /// Takes ownership away from an owner (possibly the signed-in user), who stays a member with the Admin role.
+    /// Refused while it would leave no other active owner.
+    /// </summary>
+    Task<CloudWorkspaceMember> RemoveWorkspaceOwner(Guid workspaceId, Guid userId);
+
+    /// <summary>
+    /// Removes a member from the workspace. Owners may remove anyone; admins may remove members who aren't
+    /// owners. An active owner can only be removed while another active owner remains.
+    /// </summary>
+    Task RemoveWorkspaceMember(Guid workspaceId, Guid userId);
+
+    /// <summary>The signed-in user leaves the workspace. Refused for the last active owner.</summary>
+    Task LeaveWorkspace(Guid workspaceId);
 
     /// <summary>Looks up a workspace by id, regardless of caller membership. Used by the service-to-service lookup endpoint.</summary>
     Task<CloudWorkspace?> GetWorkspaceById(Guid workspaceId);

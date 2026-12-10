@@ -2,13 +2,27 @@ using System.Text.Json;
 
 namespace AngryMonkey.CloudLogin;
 
+/// <summary>
+/// A workspace's own profile. It names no owner: who belongs to the workspace, and who among them
+/// is an owner, lives in its members (<see cref="CloudWorkspaceMember"/>, the <c>WorkspaceAccess</c>
+/// container), where a workspace can have any number of owners.
+/// </summary>
 public sealed class CloudWorkspace
 {
     public Guid Id { get; init; } = Guid.NewGuid();
     public required string Name { get; set; }
-    public Guid OwnerUserId { get; init; }
     public DateTimeOffset CreatedOn { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? UpdatedOn { get; set; }
+
+    /// <summary>
+    /// When an owner archived the workspace; null while it is active. An archived workspace stays
+    /// readable, keeps its members, and can be restored; it can be deleted only after staying archived
+    /// for <see cref="CloudWorkspaceArchivePolicy.YearsBeforeDeletion"/> years. Applications decide how to show it.
+    /// </summary>
+    public DateTimeOffset? ArchivedOn { get; set; }
+
+    /// <summary>The owner who archived the workspace; null while it is active.</summary>
+    public Guid? ArchivedByUserId { get; set; }
     public Dictionary<string, JsonElement> Metadata { get; init; } = [];
 
     /// <summary>Registered legal entity name, when it differs from the display name.</summary>

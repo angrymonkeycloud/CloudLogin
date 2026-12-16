@@ -1,6 +1,7 @@
 #pragma warning disable BL0006
 
 using AngryMonkey.CloudLogin.Interfaces;
+using AngryMonkey.CloudLogin.Models;
 using AngryMonkey.CloudLogin.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.RenderTree;
@@ -74,6 +75,18 @@ public class LoginComponentKeepSignedInTests
 
         Assert.True(OffersKeepSignedIn(page));
         Assert.True(Shows(page, "Google"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_last_step_of_registering_asks_for_a_code_only_when_one_is_sent(bool registersWithoutCode)
+    {
+        AuthenticationProcessService process = new(StubCloudLogin.Create([])) { RegistersWithoutCode = registersWithoutCode };
+
+        await process.SwitchStep(ProcessStep.RegistrationPasswordVerification);
+
+        Assert.Equal(!registersWithoutCode, process.Subtitle.Contains("verification code"));
     }
 
     /// <summary>The component fixes its own render mode, which <c>HtmlRenderer</c> refuses, so this runs it in place and reads back what it settled on.</summary>

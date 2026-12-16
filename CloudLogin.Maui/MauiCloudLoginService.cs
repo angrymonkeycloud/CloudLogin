@@ -296,6 +296,20 @@ public class MauiCloudLoginService : CloudLoginBaseService, IDisposable
 
         string startUrl = CloudLoginNativeProtocol.LoginUrl(_options.ApplicationUrl, pending.Verifier, pending.State, CallbackUrl);
 
+#if WINDOWS
+        // MAUI's WebAuthenticator does not work in a Windows desktop app. The sign-in opens in the computer's own browser instead and comes
+        // back as the app's callback address, which Windows hands to the app (MauiAppBuilderExtensions); it is completed there, by its state,
+        // like any callback. Closing the browser leaves nothing waiting: the next sign-in starts afresh.
+        try
+        {
+            if (!await Launcher.Default.OpenAsync(new Uri(startUrl)))
+                Debug.WriteLine("[AccountService] Login failed: the browser could not be opened");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[AccountService] Login failed: {ex.Message}");
+        }
+#else
         try
         {
             WebAuthenticatorResult result = await WebAuthenticator.Default.AuthenticateAsync(new Uri(startUrl), new Uri(CallbackUrl));
@@ -315,6 +329,7 @@ public class MauiCloudLoginService : CloudLoginBaseService, IDisposable
         {
             Debug.WriteLine($"[AccountService] Login failed: {ex.Message}");
         }
+#endif
     }
 
     /// <summary>
@@ -508,8 +523,10 @@ public class MauiCloudLoginService : CloudLoginBaseService, IDisposable
         await ForceReloadTo(target);
     }
 
+#if !WINDOWS
     private static string? Property(WebAuthenticatorResult? result, string name) =>
         result?.Properties is not null && result.Properties.TryGetValue(name, out string? value) ? value : null;
+#endif
 
     private static bool StateMatches(string? received, string expected) => CloudLoginNativeProtocol.StateMatches(received, expected);
 

@@ -58,6 +58,10 @@ public class CloudLoginWebConfiguration
     public List<CloudLoginLink> FooterLinks { get; set; } = [];
     public string? RedirectUri { get; set; }
     public CosmosConfiguration Cosmos { get; set; } = new();
+
+    /// <summary>Whether CloudLogin keeps its own records, rather than the host's <c>ICloudLoginStore</c>.</summary>
+    internal bool HasCoreDatabase => Core.Database == CloudLoginDatabases.TableStorage || Cosmos.IsValid();
+
     internal string? EmailMessageBody { get; set; }
     public Func<CloudLoginSendCodeValue, Task>? EmailSendCodeRequest { get; set; }
     public CloudLoginEmailConfiguration? EmailConfiguration { get; set; }

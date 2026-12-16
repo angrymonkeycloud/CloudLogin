@@ -58,6 +58,9 @@ public static class CloudLoginConfigurationKeys
         /// <summary>The deployment realm isolating identity keys and audit partitions.</summary>
         public const string RealmId = "CloudLogin:Core:RealmId";
 
+        /// <summary>Where CloudLogin keeps its records: <c>Cosmos</c>, the default, or <c>TableStorage</c>.</summary>
+        public const string Database = "CloudLogin:Core:Database";
+
         /// <summary>The Cosmos database holding the seven core containers.</summary>
         public const string DatabaseId = "CloudLogin:Core:DatabaseId";
     }

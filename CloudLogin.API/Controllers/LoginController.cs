@@ -82,6 +82,11 @@ public class LoginController(CloudLoginWebConfiguration configuration, CloudLogi
             CloudUser user = await _server.PasswordRegistration(request);
             return Ok(CloudLoginTransportSecurity.ForTransport(user));
         }
+        catch (ArgumentException exception)
+        {
+            // What was typed is not acceptable, and the person can change it: say how.
+            return BadRequest(exception.ParamName is null ? exception.Message : exception.Message.Replace($" (Parameter '{exception.ParamName}')", string.Empty));
+        }
         catch (UnauthorizedAccessException)
         {
             return Unauthorized();

@@ -154,9 +154,12 @@
                         <button class="amc-cloudlogin-button _solid" @onclick="OnEmailPasswordLoginClicked">Sign In</button>
                     </div>
                 </div>
-                <div class="login-form-links">
-                    <button class="amc-cloudlogin-link" @onclick="() => Auth.SwitchStep(ProcessStep.EmailForgetPassword)">Forget password?</button>
-                </div>
+                @if (!RegistersWithoutCode)
+                {
+                    <div class="login-form-links">
+                        <button class="amc-cloudlogin-link" @onclick="() => Auth.SwitchStep(ProcessStep.EmailForgetPassword)">Forget password?</button>
+                    </div>
+                }
             </div>
         }
         else if (Auth.CurrentStep == ProcessStep.EmailPasswordRegister)
@@ -288,15 +291,18 @@
         else if (Auth.CurrentStep == ProcessStep.RegistrationPasswordVerification)
         {
             <div class="login-form _center">
-                <div class="login-form-input login-form-emailVerification">
-                    <div class="amc-cloudlogin-input">
-                        <label>Enter Verification Code</label>
-                        <input @onkeydown="OnInputKeyPressed" autocomplete="off" type="text" id="code" class="@(!string.IsNullOrEmpty(VerificationValue) ? "active" : "")" @bind-value="VerificationValue" @bind-value:event="oninput" spellcheck="false" />
+                @if (!RegistersWithoutCode)
+                {
+                    <div class="login-form-input login-form-emailVerification">
+                        <div class="amc-cloudlogin-input">
+                            <label>Enter Verification Code</label>
+                            <input @onkeydown="OnInputKeyPressed" autocomplete="off" type="text" id="code" class="@(!string.IsNullOrEmpty(VerificationValue) ? "active" : "")" @bind-value="VerificationValue" @bind-value:event="oninput" spellcheck="false" />
+                        </div>
+                        <div class="login-form-resend">
+                            <button class="amc-cloudlogin-button" @onclick="OnNewCodeClicked">Resend code</button>
+                        </div>
                     </div>
-                    <div class="login-form-resend">
-                        <button class="amc-cloudlogin-button" @onclick="OnNewCodeClicked">Resend code</button>
-                    </div>
-                </div>
+                }
                 <div class="login-form-input">
                     <div class="amc-cloudlogin-input">
                         <label>Password</label>
@@ -309,7 +315,7 @@
                 </div>
 
                 <div class="login-form-verify">
-                    <button class="amc-cloudlogin-button _solid @(string.IsNullOrEmpty(VerificationValue) || string.IsNullOrEmpty(Password) || string.IsNullOrEmpty(ConfirmPassword) ? "--disable" : "")" @onclick="OnRegistrationPasswordVerifyClicked">
+                    <button class="amc-cloudlogin-button _solid @((string.IsNullOrEmpty(VerificationValue) && !RegistersWithoutCode) || string.IsNullOrEmpty(Password) || string.IsNullOrEmpty(ConfirmPassword) ? "--disable" : "")" @onclick="OnRegistrationPasswordVerifyClicked">
                         <span>Complete Registration</span>
                         <AngryMonkey.CloudComponents.Icons.LoadingButton />
                     </button>

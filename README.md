@@ -275,6 +275,27 @@ builder.AddMauiCloudLogin(
 
 Add the same scheme with `AllowMobileApp("myapp")` on the authority. CloudLogin handles the platform callback, stores the local session in MAUI `SecureStorage`, and uses the system authentication browser. Logout clears both local secure storage and the authority browser session. An interrupted authority logout is retried before the next login.
 
+It targets Android, iOS, Mac Catalyst and Windows. On Windows, where MAUI's `WebAuthenticator` does not work, sign-in opens the computer's own browser and comes back as a protocol activation of the scheme, which the package completes. The app declares the scheme in `Package.appxmanifest` (`windows.protocol`) and, so the browser reaches the window already open rather than a second copy, starts from its own `Main` (define `DISABLE_XAML_GENERATED_MAIN`):
+
+```csharp
+[STAThread]
+static int Main(string[] args)
+{
+    WinRT.ComWrappersSupport.InitializeComWrappers();
+
+    if (MauiAppBuilderExtensions.RedirectToRunningInstance())
+        return 0;
+
+    Microsoft.UI.Xaml.Application.Start(started =>
+    {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+        _ = new App();
+    });
+
+    return 0;
+}
+```
+
 ## Aspire integration
 
 `AngryMonkey.CloudLogin.Aspire.Hosting` adds CloudLogin to a .NET Aspire AppHost as an ordinary
@@ -331,6 +352,13 @@ var login = builder.AddCloudLoginProject("login", configuration =>
     // A folder served as the site's web root: put logo.svg here for the account page.
     project.WebRootPath = "login";
 });
+```
+
+A login that needs no Cosmos keeps everything in the storage account it references:
+
+```csharp
+var login = builder.AddCloudLoginProject("login", configuration => configuration.Core.Database = CloudLoginDatabases.TableStorage)
+    .WithReference(storage);
 ```
 
 Verification-code emails are sent through CoconutSharp Communications when the resource
@@ -393,6 +421,11 @@ CloudLogin provider configurations are defined in `AngryMonkey.CloudLogin.Sever.
 | Twitter | `TwitterProviderConfiguration` | Yes | OAuth | X/Twitter account sign-in |
 | WhatsApp | `WhatsAppProviderConfiguration` | No (custom transport) | Phone + verification code send path | Phone-based code delivery |
 | Test Mode | `LoginTestProviders.TestModeConfiguration` | No | Internal test identities | Integration/UAT test sign-in |
+
+A deployment that sends no email can set `AllowUnverifiedRegistration` on the password provider (`Password:AllowUnverifiedRegistration`, off by default). An account is then created from an address and a password, without a code:
+
+- Anyone can register an address nobody has registered yet. It is kept as not verified (`IsVerified` is false), so it accepts no workspace invitation and is never linked to an external account by itself. An application must not read it as proof of who somebody is.
+- The login screen offers no password reset. An administrator resets a password in the admin console.
 
 Example mixed provider registration:
 
@@ -468,22 +501,23 @@ Minimal configuration template (fill only sections for enabled features/provider
 
 ## Database schema
 
-CloudLogin's Cosmos DB, Table Storage, and Blob Storage documents are documented in [`docs/architecture-core.md`](docs/architecture-core.md).
+CloudLogin keeps its records in Cosmos DB beside a storage account, or in the storage account alone (`Core.Database = CloudLoginDatabases.TableStorage`): see [Choosing the database](docs/architecture-core.md#choosing-the-database). Its Cosmos DB, Table Storage, and Blob Storage documents are documented in [`docs/architecture-core.md`](docs/architecture-core.md).
 
 ## Storage and security core
 
-CloudLogin has one API and one seven-container storage model:
+CloudLogin has one API and one storage model, on either database:
 
-- **Seven purpose-specific Cosmos containers**: Users, Credentials, Workspaces, WorkspaceAccess, Sessions, LoginRequests, and AuditEvents in the realm's `Login` database.
+- **Cosmos DB and Table Storage, or Table Storage only**, chosen with one setting and held to the same tests.
+- **Seven purpose-specific Cosmos containers**: Users, Credentials, Workspaces, WorkspaceAccess, Sessions, LoginRequests, and AuditEvents in the realm's `Login` database. On Table Storage, the same documents in tables named `Login…`.
 - **A keyed Table Storage identity index** resolves emails, phones, and `(issuer, subject)` provider identities with create-only inserts.
 - **Explicit API DTOs** are exposed under `/api/v3`; storage documents and credentials never cross the transport boundary.
-- **Native TTL everywhere something expires** (sessions, login and device requests, invitations, recovery artifacts, audit retention), with absolute expiry validated in application code and no background cleanup jobs.
-- **Refresh-token families** rotate in one Cosmos transactional batch with reuse detection that revokes the whole family; only token hashes are stored.
+- **Expiry everywhere something is temporary** (sessions, login and device requests, invitations, recovery artifacts, audit retention), always validated in application code. Cosmos deletes what expired through TTL; on Table Storage an hourly cleanup does.
+- **Refresh-token families** rotate in one transaction with reuse detection that revokes the whole family; only token hashes are stored.
 - **Sign-in profiles** (`?profile=tv`) restrict entry and authorization methods per client, bound tamper-proof into the flow. See [`docs/signin-profiles.md`](docs/signin-profiles.md).
 - **QR/TV sign-in** implements RFC 8628 device authorization with hashed codes, single-winner approval and consumption, and poll throttling. See [`docs/device-authorization.md`](docs/device-authorization.md).
 - **Workspaces with multiple owners**, policy-based owner/admin/member permissions, ETag-guarded membership changes, and hard last-owner protection.
 - **An admin control plane** for users, the applications seen signing people in (block, unblock, end their sessions, forget), secret keys, sessions, signing keys, providers and the audit trail, with role-limited administrators and dynamic, transaction-bound sign-in destinations in place of origin allowlists. Applications are observed, never registered. See [`docs/admin-portal.md`](docs/admin-portal.md) and [`docs/sign-in-and-logout.md`](docs/sign-in-and-logout.md); it adds two containers, `Applications` and `SecretKeys`.
-- **Production signing keys in Azure Key Vault / Managed HSM** (non-exportable, vault-side signing), with the encrypted Cosmos fallback available only by explicit opt-in on core deployments.
+- **Production signing keys in Azure Key Vault / Managed HSM** (non-exportable, vault-side signing), with an encrypted fallback in the database, which is the default until a vault key is configured.
 
 ## Endpoints developers commonly use
 

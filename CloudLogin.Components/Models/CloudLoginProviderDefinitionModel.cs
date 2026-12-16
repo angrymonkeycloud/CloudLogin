@@ -11,6 +11,9 @@ public class CloudLoginProviderDefinitionModel
     public bool InputRequired { get; set; }
     public bool IsExternal { get; set; }
 
+    /// <summary>See <see cref="CloudLoginProviderDefinition.RegistersWithoutCode"/>.</summary>
+    public bool RegistersWithoutCode { get; set; }
+
     /// <summary>See <see cref="CloudLoginProviderDefinition.VerifiesCredentials"/>.</summary>
     public bool VerifiesCredentials { get; set; }
 
@@ -29,6 +32,7 @@ public static class CloudLoginProviderDefinitionModelExtensions
         IsCodeVerification = source.IsCodeVerification,
         InputRequired = source.InputRequired,
         IsExternal = source.IsExternal,
+        RegistersWithoutCode = source.RegistersWithoutCode,
         VerifiesCredentials = source.VerifiesCredentials
     };
 }

@@ -112,7 +112,7 @@ public static class MvcServiceCollectionExtensions
 
     private static void ConfigureCosmos(IHostApplicationBuilder builder, CloudLoginWebConfiguration loginConfig)
     {
-        if (!loginConfig.Cosmos.IsValid())
+        if (loginConfig.Core.Database != CloudLoginDatabases.Cosmos || !loginConfig.Cosmos.IsValid())
             return;
 
         // Configure CloudLoginBaseRecord with Cosmos configuration for property naming

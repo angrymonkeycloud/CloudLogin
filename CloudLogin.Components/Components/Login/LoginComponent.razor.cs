@@ -140,6 +140,9 @@ public partial class LoginComponent : IDisposable
         p.Code.Equals("password", StringComparison.OrdinalIgnoreCase))];
     public bool HasCodeProvider => AvailableRegistrationProviders.Any(p => p.Code.Equals("code", StringComparison.OrdinalIgnoreCase));
     public bool HasPasswordProvider => AvailableRegistrationProviders.Any(p => p.Code.Equals("password", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The deployment sends no codes: an account needs its password only, and a forgotten one cannot be reset here.</summary>
+    private bool RegistersWithoutCode => Providers.Any(p => p.RegistersWithoutCode);
     private bool HasMultipleRegistrationMethods => new[] { HasCodeProvider, HasPasswordProvider }.Count(x => x) > 1;
     public string? SelectedRegistrationMethod { get; set; }
     #endregion
@@ -163,6 +166,7 @@ public partial class LoginComponent : IDisposable
         if (VisibleMethods.Count > 0)
             Providers = [.. Providers.Where(provider =>
                 VisibleMethods.Contains(provider.Code, StringComparer.OrdinalIgnoreCase))];
+        Auth.RegistersWithoutCode = RegistersWithoutCode;
         OnInput = StateHasChanged;
 
         await Auth.SwitchStep(ProcessStep.InputValue);
@@ -370,7 +374,8 @@ public partial class LoginComponent : IDisposable
         }
         else if (SelectedRegistrationMethod == "password")
         {
-            await RefreshVerificationCode(address, CloudLoginVerificationPurposes.Registration);
+            if (!RegistersWithoutCode)
+                await RefreshVerificationCode(address, CloudLoginVerificationPurposes.Registration);
             await Auth.SwitchStep(ProcessStep.RegistrationPasswordVerification);
         }
     }
@@ -531,13 +536,14 @@ public partial class LoginComponent : IDisposable
         Auth.StartLoading();
         Auth.Errors.Clear();
 
-        if (await VerifyEnteredCodeAsync() is null)
+        if (!RegistersWithoutCode && await VerifyEnteredCodeAsync() is null)
         {
             Auth.EndLoading();
             return;
         }
 
-        if (!cloudLogin.IsValidPassword(Password))
+        // With a code, a password is checked before the code is spent. Without one the server answers by its own rules.
+        if (!RegistersWithoutCode && !cloudLogin.IsValidPassword(Password))
         {
             Auth.Errors.Add("Password must contain at least one lowercase letter, one uppercase letter, one digit, one special character, and be at least 8 characters long.");
             Auth.EndLoading();

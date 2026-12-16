@@ -100,12 +100,13 @@ public sealed class CosmosSessionRepository(CosmosCoreDatabase database) : ISess
     public async Task<List<SessionFamilyDocument>> GetActiveFamiliesAsync(string? audience, Guid? userId, int take, CancellationToken cancellationToken = default)
     {
         Container container = await ContainerAsync(cancellationToken);
-        string filter = "c.Kind = 'Family' AND c.IsRevoked = false"
+        string filter = "c.Kind = 'Family' AND c.IsRevoked = false AND (NOT IS_DEFINED(c.ExpiresOn) OR c.ExpiresOn > @now)"
             + (audience is null ? string.Empty : " AND c.Audience = @audience")
             + (userId is null ? string.Empty : " AND c.UserId = @userId");
 
         QueryDefinition query = new QueryDefinition($"SELECT TOP @take * FROM c WHERE {filter} ORDER BY c.CreatedOn DESC")
-            .WithParameter("@take", Math.Clamp(take, 1, 500));
+            .WithParameter("@take", Math.Clamp(take, 1, 500))
+            .WithParameter("@now", DateTimeOffset.UtcNow);
 
         if (audience is not null)
             query = query.WithParameter("@audience", audience);

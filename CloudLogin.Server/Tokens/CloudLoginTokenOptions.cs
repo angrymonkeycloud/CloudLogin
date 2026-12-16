@@ -112,7 +112,7 @@ public sealed class CloudLoginTokenOptions
 /// Production deployments should use Azure Key Vault or Managed HSM
 /// (<see cref="KeyVaultKeyId"/>): the private key is created non-exportable and every signature
 /// is computed inside the vault, so no process memory or database ever holds material that can
-/// mint tokens. The Cosmos <c>SigningKeys</c> container remains available as a fallback — its
+/// mint tokens. The database (the <c>SigningKeys</c> container, or table) remains available as a fallback — its
 /// private keys are Data Protection-wrapped and retire through TTL — but a modernized (Core)
 /// production deployment must choose explicitly: configure the vault key, or opt in to the
 /// fallback with <see cref="AllowCosmosFallback"/>.

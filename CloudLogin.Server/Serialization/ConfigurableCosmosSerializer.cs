@@ -22,7 +22,7 @@ public class ConfigurableCosmosSerializer : CosmosSerializer
         AddUtcConverters(_jsonSerializerOptions);
     }
 
-    private static JsonSerializerOptions CreateDefaultOptions()
+    internal static JsonSerializerOptions CreateDefaultOptions()
     {
         JsonSerializerOptions options = new()
         {

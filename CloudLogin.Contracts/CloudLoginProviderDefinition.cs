@@ -21,6 +21,9 @@ public class CloudLoginProviderDefinition
     public required bool InputRequired { get; set; }
     public required bool IsExternal { get; set; }
 
+    /// <summary>Whether an account is created without a code sent to its address, because this deployment sends none.</summary>
+    public bool RegistersWithoutCode { get; set; }
+
     /// <summary>
     /// Whether CloudLogin checks a credential of its own for this provider, rather than handing
     /// sign-in to somebody else or waving it through.

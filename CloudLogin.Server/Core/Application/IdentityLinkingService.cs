@@ -97,6 +97,9 @@ public sealed record IdentityReservation
     /// completed provider flow for external. Claiming an unverified email or phone is refused.
     /// </summary>
     public required bool IsVerified { get; init; }
+
+    /// <summary>Whether it may be claimed unverified: a registration where the deployment sends no codes.</summary>
+    public bool AcceptsUnverified { get; init; }
 }
 
 /// <summary>
@@ -163,7 +166,10 @@ public sealed class IdentityLinkingService(
 
         IdentityLinkingConfiguration linking = _configuration.IdentityLinking;
         bool trusted = linking.AllowTrustedIssuerAutoLink
-            && linking.TrustedAutoLinkIssuers.Contains(issuer, StringComparer.OrdinalIgnoreCase);
+            && linking.TrustedAutoLinkIssuers.Contains(issuer, StringComparer.OrdinalIgnoreCase)
+            // Whoever registered an address without proving it may not be the person the provider vouches for.
+            && (await _users.GetAsync(emailOwnerId.Value, cancellationToken))?.Contacts.Any(contact =>
+                contact.IsVerified && string.Equals(contact.NormalizedValue, normalizedEmail, StringComparison.Ordinal)) == true;
 
         return new ExternalSignInEvaluation
         {
@@ -259,7 +265,7 @@ public sealed class IdentityLinkingService(
     public async Task<bool> ClaimIdentityAsync(
         IdentityReservation reservation, Guid userId, CancellationToken cancellationToken = default)
     {
-        if (!reservation.IsVerified && reservation.Type is IdentityKeyTypes.Email or IdentityKeyTypes.Phone)
+        if (reservation is { IsVerified: false, AcceptsUnverified: false, Type: IdentityKeyTypes.Email or IdentityKeyTypes.Phone })
             throw new UnverifiedIdentityException(reservation.Type == IdentityKeyTypes.Email ? "email address" : "phone number");
 
         IdentityKeyClaim claim = new()

@@ -18,7 +18,7 @@ public class CoreTokenStoreAdapterTests
     private readonly CoreTokenStoreAdapter _adapter;
 
     public CoreTokenStoreAdapterTests() =>
-        _adapter = new CoreTokenStoreAdapter(_sessions, database: null!, _configuration);
+        _adapter = new CoreTokenStoreAdapter(_sessions, signingKeys: null!, _configuration);
 
     private static CloudLoginRefreshToken NewToken(Guid userId, string familyId, string sessionId, string hash)
     {

@@ -499,6 +499,32 @@ public class CloudLoginServerLoginTests
     }
 
     [Fact]
+    public async Task PasswordRegistration_WithoutAddressProof_IsAcceptedUnverifiedWhereAllowed()
+    {
+        LoginTestFixture fixture = new();
+        fixture.Configuration.Providers.Add(new LoginProviders.PasswordProviderConfiguration(new ConfigurationBuilder().Build().GetSection("Password")) { AllowUnverifiedRegistration = true });
+
+        CloudUser user = await fixture.Server.PasswordRegistration(CloudLoginPasswordRegistrationRequest.Create(
+            "New@example.com", CloudLoginInputFormat.EmailAddress, "Valid#123456", "New", "Person"));
+
+        Assert.Empty(fixture.SentCodes);
+        Assert.False(user.IsTest);
+        Assert.False(Assert.Single(user.Inputs).IsVerified);
+        Assert.Equal("Password", Assert.Single(user.Inputs[0].Providers).Code);
+        Assert.Equal(1, fixture.Authentication.SignInCount);
+        Assert.True(await fixture.Server.PasswordLogin(CloudLoginPasswordLoginRequest.Create("new@example.com", "Valid#123456")));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => fixture.Server.PasswordRegistration(CloudLoginPasswordRegistrationRequest.Create(
+            "weak@example.com", CloudLoginInputFormat.EmailAddress, "short", "Weak", "Password")));
+        await Assert.ThrowsAsync<ArgumentException>(() => fixture.Server.PasswordRegistration(CloudLoginPasswordRegistrationRequest.Create(
+            "not an address", CloudLoginInputFormat.EmailAddress, "Valid#123456", "No", "Address")));
+
+        // A proof that is there is still checked: a wrong one is refused, not ignored.
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Server.PasswordRegistration(CloudLoginPasswordRegistrationRequest.Create(
+            "other@example.com", CloudLoginInputFormat.EmailAddress, "Valid#123456", "Other", "Person", "made-up-token")));
+    }
+
+    [Fact]
     public async Task PasswordRegistration_WithoutPassword_IsOnlyAllowedInTestMode()
     {
         CloudLoginPasswordRegistrationRequest request = CloudLoginPasswordRegistrationRequest.Create(

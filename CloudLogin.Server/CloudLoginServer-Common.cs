@@ -749,7 +749,14 @@ public partial class CloudLoginServer : ICloudLogin
         if (existing != null)
             throw new Exception("User already exists.");
 
-        if (!isTestModeRegistration)
+        // Without a code the account is made all the same where the deployment says so, and its address is kept as not verified.
+        bool isUnverified = !isTestModeRegistration && string.IsNullOrWhiteSpace(request.VerificationToken) &&
+            _configuration.Providers.OfType<LoginProviders.PasswordProviderConfiguration>().Any(provider => provider.AllowUnverifiedRegistration);
+
+        if (isUnverified && GetInputFormat(request.Input.Trim()) != request.InputFormat)
+            throw new ArgumentException("Enter a valid email address or phone number.", nameof(request.Input));
+
+        if (!isTestModeRegistration && !isUnverified)
             await ConsumeVerifiedAddress(
                 request.VerificationToken,
                 request.Input,
@@ -768,13 +775,10 @@ public partial class CloudLoginServer : ICloudLogin
                 Input = request.InputFormat == CloudLoginInputFormat.EmailAddress ? request.Input.Trim().ToLowerInvariant() : request.Input,
                 Format = request.InputFormat,
                 IsPrimary = true,
+                IsVerified = !isUnverified,
                 Providers = isTestModeRegistration ? [] :
                 [
-                    new()
-                    {
-                        Code = "Code",
-                        Identifier = null
-                    },
+                    .. isUnverified ? (CloudLoginProvider[])[] : [new() { Code = "Code", Identifier = null }],
                     new()
                     {
                         Code = "Password",

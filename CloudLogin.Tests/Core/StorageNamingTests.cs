@@ -28,7 +28,9 @@ public partial class StorageNamingTests
     public static TheoryData<string> TableNames() =>
     [
         CloudLoginCoreContainers.IdentityKeysTable,
-        CloudLoginCoreContainers.UserWorkspaceIndexTable
+        CloudLoginCoreContainers.UserWorkspaceIndexTable,
+        .. CloudLoginCoreTables.All,
+        .. CloudLoginCoreTables.All.Select(table => CloudLoginCoreTables.NameFor(table, "a-realm-with-a-long-name"))
     ];
 
     [Theory]

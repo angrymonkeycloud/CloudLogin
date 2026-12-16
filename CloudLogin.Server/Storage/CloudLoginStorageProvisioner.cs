@@ -1,5 +1,6 @@
 using System.Net;
-using AngryMonkey.CloudLogin.Server.Core.Azure;
+using AngryMonkey.CloudLogin.Server.Core.Abstractions;
+using Azure;
 using Microsoft.Azure.Cosmos;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -8,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace AngryMonkey.CloudLogin.Server.Storage;
 
 /// <summary>
-/// Creates CloudLogin's own database and containers at startup.
+/// Creates CloudLogin's own database - Cosmos containers or tables - at startup.
 /// <para>
 /// CloudLogin owns its schema, so a deployment needs no separate provisioning step: this runs
 /// identically whether the app is composed by an Aspire/CoconutSharp AppHost, started by
@@ -28,15 +29,14 @@ public sealed class CloudLoginStorageProvisioner(
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        if (!_configuration.Cosmos.IsValid())
+        if (!_configuration.HasCoreDatabase)
             return;
 
         try
         {
             await ProvisionCoreAsync(cancellationToken);
         }
-        catch (CosmosException exception) when (
-            exception.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
+        catch (Exception exception) when (IsRefused(exception))
         {
             // Creating databases and containers is a Cosmos control-plane operation, which the
             // data-plane RBAC role a managed identity usually holds does not grant. That is a
@@ -45,8 +45,8 @@ public sealed class CloudLoginStorageProvisioner(
             // are missing, the first data call says so plainly.
             _logger?.LogInformation(
                 exception,
-                "CloudLogin could not create its storage (the running identity has no Cosmos " +
-                "control-plane permission). Continuing: the containers are expected to be provisioned already.");
+                "CloudLogin could not create its storage: the running identity may not create containers or tables. " +
+                "Continuing: they are expected to be provisioned already.");
         }
         catch (Exception exception)
         {
@@ -60,15 +60,15 @@ public sealed class CloudLoginStorageProvisioner(
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
+    private static bool IsRefused(Exception exception) =>
+        exception is CosmosException { StatusCode: HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized } or RequestFailedException { Status: 401 or 403 };
+
     private async Task ProvisionCoreAsync(CancellationToken cancellationToken)
     {
-        CosmosCoreDatabase database = _services.GetRequiredService<CosmosCoreDatabase>();
+        ICoreDatabase database = _services.GetRequiredService<ICoreDatabase>();
         await database.ProvisionAllAsync(cancellationToken);
 
-        _logger?.LogInformation(
-            "CloudLogin storage ready: database '{DatabaseId}' with the {ContainerCount} core containers.",
-            _configuration.Core.DatabaseId,
-            7);
+        _logger?.LogInformation("CloudLogin storage ready: {Database}.", database.Description);
     }
 }
 

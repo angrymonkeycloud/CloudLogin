@@ -623,6 +623,10 @@ public class CloudLoginClient : ICloudLogin
             // leaves no way to tell the two apart.
             string reason = (await message.Content.ReadAsStringAsync()).Trim();
 
+            // A refusal of what was typed is written for the person, so it is passed on as it is.
+            if (message.StatusCode == System.Net.HttpStatusCode.BadRequest && reason.Length > 0)
+                throw new ArgumentException(reason.Trim('"'));
+
             throw new Exception(reason.Length > 0
                 ? $"Password registration failed ({(int)message.StatusCode}): {reason}"
                 : $"Password registration failed ({(int)message.StatusCode} {message.ReasonPhrase}).");

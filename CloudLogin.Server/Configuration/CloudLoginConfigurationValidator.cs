@@ -159,16 +159,17 @@ public static partial class CloudLoginConfigurationValidator
         if (string.IsNullOrWhiteSpace(core.DatabaseId))
             throw new InvalidOperationException("Core.DatabaseId is required.");
 
-        // A host with no Cosmos account is running on its own ICloudLoginStore (demos, tests, an
-        // in-memory harness), so the Azure-backed core is not in play and nothing below applies.
-        if (!configuration.Cosmos.IsValid())
+        // A host with no database of CloudLogin's is running on its own ICloudLoginStore (demos, tests,
+        // an in-memory harness), so the Azure-backed core is not in play and nothing below applies.
+        if (!configuration.HasCoreDatabase)
             return;
 
         if (configuration.AzureStorage is null || !configuration.AzureStorage.IsValid())
             throw new InvalidOperationException(
                 "CloudLogin requires Azure Storage: the IdentityKeys table is the identity index every sign-in resolves through.");
 
-        ValidateRealmDatabaseIsolation(core);
+        if (core.Database == Core.CloudLoginDatabases.Cosmos)
+            ValidateRealmDatabaseIsolation(core);
 
         // Throws with an actionable message when the secret is missing, too short, malformed, or
         // visibly not random. Checked here rather than at first use so a misconfigured deployment

@@ -17,6 +17,14 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The same storage tests run on the in-memory doubles and on a real Table Storage.
+    services:
+      azurite:
+        image: mcr.microsoft.com/azure-storage/azurite:3.37.0
+        ports:
+          - 10002:10002
+    env:
+      CLOUDLOGIN_TEST_STORAGE: UseDevelopmentStorage=true
     defaults:
       run:
         working-directory: workspace/angrymonkeycloud/CloudLogin

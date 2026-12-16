@@ -89,7 +89,7 @@ internal sealed class InMemoryUserRepository : IUserRepository
 
     public Task<List<UserDocument>> GetByDisplayNameAsync(string displayName, CancellationToken cancellationToken = default) =>
         Task.FromResult(Documents.Values
-            .Where(user => string.Equals(CloudLoginDisplayName.Compose(user.FirstName, user.LastName), displayName, StringComparison.OrdinalIgnoreCase))
+            .Where(user => string.Equals(CloudLoginDisplayName.Compose(user.FirstName, user.LastName), displayName.Trim(), StringComparison.OrdinalIgnoreCase))
             .Select(TestClone.Clone).ToList());
 
     public Task<List<UserDocument>> GetByNormalizedContactAsync(string normalizedValue, CancellationToken cancellationToken = default) =>
@@ -102,16 +102,16 @@ internal sealed class InMemoryUserRepository : IUserRepository
 
     public Task<List<UserDocument>> SearchAsync(string? term, int skip, int take, CancellationToken cancellationToken = default) =>
         Task.FromResult(Documents.Values
-            .Where(user => string.IsNullOrWhiteSpace(term)
+            .Where(user => user.State != UserStates.Deleted && (string.IsNullOrWhiteSpace(term)
                 || (CloudLoginDisplayName.Compose(user.FirstName, user.LastName) ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase)
-                || user.Contacts.Any(contact => contact.Value.Contains(term, StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(user => user.CreatedOn)
+                || user.Contacts.Any(contact => contact.Value.Contains(term, StringComparison.OrdinalIgnoreCase))))
+            .OrderByDescending(user => user.CreatedOn)
             .Skip(skip).Take(take)
             .Select(TestClone.Clone).ToList());
 
     public Task<List<UserDocument>> GetAdministratorsAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(Documents.Values
-            .Where(user => user.IsGlobalAdmin || user.AdminRoles.Count > 0)
+            .Where(user => user.State != UserStates.Deleted && (user.IsGlobalAdmin || user.AdminRoles.Count > 0))
             .Select(TestClone.Clone).ToList());
 }
 
@@ -310,6 +310,30 @@ internal sealed class InMemoryWorkspaceAccessRepository : IWorkspaceAccessReposi
         Task.FromResult(Documents.Values
             .Where(access => access.Kind == WorkspaceAccessKinds.Membership && access.UserId == userId.ToString())
             .Select(TestClone.Clone).ToList());
+
+    public Task ReplaceWithOwnerGuardAsync(WorkspaceAccessDocument membership, IReadOnlyList<WorkspaceAccessDocument> activeOwners, CancellationToken cancellationToken = default)
+    {
+        lock (Documents)
+        {
+            RequireUnchanged([.. activeOwners, membership]);
+            return ReplaceAsync(membership, cancellationToken);
+        }
+    }
+
+    public Task DeleteWithOwnerGuardAsync(WorkspaceAccessDocument membership, IReadOnlyList<WorkspaceAccessDocument> activeOwners, CancellationToken cancellationToken = default)
+    {
+        lock (Documents)
+        {
+            RequireUnchanged([.. activeOwners, membership]);
+            return DeleteAsync(Guid.Parse(membership.WorkspaceId), membership.Id, cancellationToken);
+        }
+    }
+
+    private void RequireUnchanged(IEnumerable<WorkspaceAccessDocument> read)
+    {
+        if (read.Any(access => !Documents.TryGetValue((access.WorkspaceId, access.Id), out WorkspaceAccessDocument? current) || current.ETag != access.ETag))
+            throw new CoreConcurrencyException("An owner changed.");
+    }
 }
 
 internal sealed class InMemorySessionRepository : ISessionRepository
@@ -539,7 +563,7 @@ internal sealed class InMemoryAuditEventRepository : IAuditEventRepository
             && (query.ActorUserId is null || auditEvent.ActorUserId == query.ActorUserId)
             && (query.Result is null || auditEvent.Result == query.Result)
             && (query.From is null || auditEvent.OccurredOn >= query.From)
-            && (query.To is null || auditEvent.OccurredOn <= query.To));
+            && (query.To is null || auditEvent.OccurredOn < query.To));
 
     public Task<List<AuditEventDocument>> QueryAsync(AuditEventQuery query, CancellationToken cancellationToken = default)
     {

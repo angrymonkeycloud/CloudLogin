@@ -19,7 +19,7 @@ public class V2ContractSnapshotTests
 
     private static readonly string[] ExpectedInputProperties =
     [
-        "Format", "Input", "IsPrimary", "PhoneNumberCountryCode", "PhoneNumberCallingCode", "Providers"
+        "Format", "Input", "IsPrimary", "IsVerified", "PhoneNumberCountryCode", "PhoneNumberCallingCode", "Providers"
     ];
 
     private static readonly string[] ExpectedProviderProperties = ["Code", "PasswordHash", "Identifier"];

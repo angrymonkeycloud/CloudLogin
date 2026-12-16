@@ -17,6 +17,26 @@ public class LoginProviders
             HandlesEmailAddress = true;
             InputRequired = true;
             IsCodeVerification = false;
+            AllowUnverifiedRegistration = configurationSection.GetValue(nameof(AllowUnverifiedRegistration), false);
+        }
+
+        /// <summary>
+        /// Creates an account from an address and a password without first sending a code to the address, for a deployment that
+        /// sends no email. Off by default.
+        /// </summary>
+        /// <remarks>
+        /// Anyone can then register any address nobody has registered yet, so the address says nothing about who they are. It is
+        /// kept as not verified: it accepts no invitation and is never linked to an external account by itself. Nobody can reset
+        /// a forgotten password but an administrator.
+        /// </remarks>
+        public bool AllowUnverifiedRegistration { get; set; }
+
+        public override CloudLoginProviderDefinition ToModel()
+        {
+            CloudLoginProviderDefinition definition = base.ToModel();
+            definition.RegistersWithoutCode = AllowUnverifiedRegistration;
+
+            return definition;
         }
     }
 

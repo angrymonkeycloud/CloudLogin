@@ -110,6 +110,28 @@ public class ContactIdentityTests
         Assert.NotEqual(contacts[0].ContactId, contacts[1].ContactId);
     }
 
+    // ── An address that was never confirmed ──────────────────────────────────
+
+    [Fact]
+    public async Task UnverifiedAddress_IsAcceptedAtRegistrationOnly_AndStaysUnverified()
+    {
+        CloudUser user = BuildUser();
+        user.Inputs[0].IsVerified = false;
+        await _service.SaveAsync(user, isCreate: true);
+
+        CloudUser reloaded = (await _service.LoadAsync(user.Id))!;
+        Assert.False(Assert.Single(reloaded.Inputs).IsVerified);
+
+        // Saving a profile that claims otherwise proves nothing.
+        reloaded.Inputs[0].IsVerified = true;
+        await _service.SaveAsync(reloaded, isCreate: false);
+        Assert.False((await _users.GetAsync(user.Id))!.Contacts[0].IsVerified);
+
+        CloudUser adding = (await _service.LoadAsync(user.Id))!;
+        adding.Inputs.Add(new CloudLoginInput { Input = "second@example.com", Format = CloudLoginInputFormat.EmailAddress, IsVerified = false });
+        await Assert.ThrowsAnyAsync<Exception>(() => _service.SaveAsync(adding, isCreate: false));
+    }
+
     // ── Credentials reference the contact, never the address ──────────────────
 
     [Fact]

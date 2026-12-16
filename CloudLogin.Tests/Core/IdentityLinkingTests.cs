@@ -177,7 +177,9 @@ public class IdentityLinkingTests
     [Fact]
     public async Task EvaluateExternalSignIn_TrustedIssuer_MayAutoLinkOnlyWhenEnabled()
     {
+        UserContact contact = new() { Format = "EmailAddress", Value = "ada@example.com", NormalizedValue = "ada@example.com", IsVerified = true };
         Guid emailOwner = Guid.NewGuid();
+        await _users.CreateAsync(new UserDocument { Id = emailOwner.ToString(), Contacts = [contact] });
         await ClaimVerifiedEmailAsync(emailOwner, "ada@example.com");
 
         _configuration.IdentityLinking.TrustedAutoLinkIssuers.Add("https://accounts.google.com");
@@ -192,6 +194,15 @@ public class IdentityLinkingTests
         ExternalSignInEvaluation enabled = await _service.EvaluateExternalSignInAsync(
             "https://accounts.google.com", "sub-2", "ada@example.com", providerEmailIsVerified: true);
         Assert.Equal(ExternalSignInDecisions.AutoLink, enabled.Decision);
+
+        // Registered without proving the address: whoever the provider vouches for may be somebody else.
+        UserDocument owner = (await _users.GetAsync(emailOwner))!;
+        owner.Contacts[0].IsVerified = false;
+        await _users.ReplaceAsync(owner);
+
+        ExternalSignInEvaluation unproven = await _service.EvaluateExternalSignInAsync(
+            "https://accounts.google.com", "sub-2", "ada@example.com", providerEmailIsVerified: true);
+        Assert.Equal(ExternalSignInDecisions.RequireLinkingCeremony, unproven.Decision);
     }
 
     // ── Linking rules ─────────────────────────────────────────────────────────

@@ -13,17 +13,35 @@ Application services (Core/Application: CoreUserService, IdentityLinkingService,
         │
 Repository interfaces (Core/Abstractions)
         │
-Azure adapters (Core/Azure: Cosmos repositories, Table stores)
+Azure adapters (Core/Azure: Cosmos repositories or Table repositories, Table stores)
 ```
 
 Controllers call application services and repository interfaces only. No controller returns a persistence document or touches a Cosmos container directly. Authentication tickets carry only minimal identifiers (user id, session id, and the security stamp), never profile data or credentials.
+
+## Choosing the database
+
+CloudLogin always uses an Azure Storage account. `Core.Database` says where its records go: users, credentials, workspaces, sessions, requests, audit events, applications, keys.
+
+| `Core.Database` | Records | Identity index and pictures | For |
+| --- | --- | --- | --- |
+| `Cosmos` (default) | Azure Cosmos DB | The storage account | An authority shared by several products, or with many accounts |
+| `TableStorage` | The same storage account | The storage account | A site with its own login and a modest number of accounts: nothing else to run or pay for |
+
+```csharp
+options.AzureStorage = new(builder.Configuration.GetSection("Storage"));
+options.Core.Database = CloudLoginDatabases.TableStorage;   // or CloudLogin__Core__Database=TableStorage
+```
+
+Choose before anyone registers: changing it later starts an empty authority, because nothing copies the records across. Everything above storage behaves the same on both, which `CoreDatabaseContractTests` checks by running the same tests against each. See [Table Storage as the database](#table-storage-as-the-database) for how it differs underneath.
+
+Another database needs an implementation of each repository in `Core/Abstractions` and of `ICoreDatabase`, a value in `CloudLoginDatabases`, its registration in `CoreServiceCollectionExtensions`, and an entry in the contract tests.
 
 ## Storage responsibilities
 
 | Store | Holds | Never holds |
 | --- | --- | --- |
-| Azure Cosmos DB (7 containers) | Everything that expires or is queried: users, credentials, workspaces, access records, sessions, login/device requests, audit events | |
-| Azure Table Storage | Permanent point-lookup records only: the `LoginIdentityKeys` index and the optional `LoginUserWorkspaceIndex` | Anything expiring |
+| Azure Cosmos DB (7 containers), unless Table Storage is the database | Everything that expires or is queried: users, credentials, workspaces, access records, sessions, login/device requests, audit events | |
+| Azure Table Storage | Permanent point-lookup records: the `LoginIdentityKeys` index and the optional `LoginUserWorkspaceIndex`. Every record, when it is the database | Anything expiring, while Cosmos is the database |
 | Azure Blob Storage | Large, non-queryable, non-expiring content such as profile images | Authentication requests, sessions, tokens, credentials, TOTP secrets, or any expiring security record |
 | Azure Key Vault / Managed HSM | Production token signing keys, preferably non-exportable (see [Signing keys](#signing-keys)) | |
 
@@ -35,6 +53,7 @@ A storage account is normally shared with the other components of the same produ
 | --- | --- | --- |
 | Table | `LoginIdentityKeys` | no, fixed |
 | Table | `LoginUserWorkspaceIndex` | no, fixed |
+| Tables | The eleven of [Table Storage as the database](#table-storage-as-the-database), only then | no, fixed |
 | Blob container | `login-users` | yes, `Storage:ContainerName` |
 
 The blob container carries a hyphen and the tables do not, because Azure's naming rules differ: **table names permit alphanumeric characters only**, so `Login-IdentityKeys` would be rejected by the service, while **blob container names permit lowercase letters, digits and hyphens**. The readable hyphenated form is used wherever it is legal. `StorageNamingTests` enforces both the prefix and the per-resource legality rules, so an illegal name fails the build rather than surfacing at runtime as a failed sign-in.
@@ -65,7 +84,26 @@ Every container that can hold an expiring document is provisioned with `DefaultT
 - Non-expiring documents omit `ttl` entirely (memberships, permanent credentials).
 - Cosmos counts TTL from the last modification, so every write recomputes `ttl` from `ExpiresOn` (`DocumentExpiry.Recompute`), so updating a document can never accidentally extend its absolute lifetime.
 - Cosmos deletes expired documents asynchronously, so every read of an expiring document also validates `ExpiresOn` in application code (`DocumentExpiry.IsExpired`).
-- There is deliberately no scheduled or background cleanup job; native TTL is the only deletion mechanism for expiring data.
+- On Cosmos there is deliberately no scheduled or background cleanup job; native TTL is the only deletion mechanism for expiring data.
+
+## Table Storage as the database
+
+| Table | Holds |
+| --- | --- |
+| `LoginUsers`, `LoginCredentials` | Accounts, and how each signs in |
+| `LoginWorkspaces`, `LoginWorkspaceAccess` | Workspaces, memberships and invitations |
+| `LoginSessions` | Refresh-token families and their generations |
+| `LoginRequests` | Login handoffs, device requests and sign-in transactions |
+| `LoginAuditEvents` | Security events |
+| `LoginApplications`, `LoginSecretKeys`, `LoginSigningKeys` | The control plane, and the token signing keys unless they are in Key Vault |
+| `LoginLookups` | Finds a record by a value other than its key: a session by its token, a membership by its user |
+
+The names are fixed (`CloudLoginCoreTables`) and take the realm's suffix as `LoginIdentityKeys` does. Each row holds the same JSON document Cosmos would.
+
+- **One winner.** Create-only inserts and ETags decide races, and a token rotation is one entity-group transaction over its family, as it is one transactional batch on Cosmos.
+- **Expiry.** Tables have none of their own. `ExpiresOn` is validated on every read, exactly as on Cosmos, and `TableExpiredRowCleaner` deletes expired rows every hour. It only reclaims space: nothing depends on when it runs.
+- **Searching.** Tables have no text search or sorting, so the admin portal's lists and searches read the whole table. Signing in never does: it uses keys only. This is what makes Cosmos the better choice for an authority with many accounts.
+- **Access.** The data-plane role Storage Table Data Contributor is enough to create the tables, so a managed identity needs no help from the deployment.
 
 ### Dates
 
@@ -156,7 +194,7 @@ Then set `CloudLogin__IdentityHmacSecret` as an application setting (App Service
 
 The realm used to be part of every partition key. With the identity type and hash version there instead, realm isolation moves up to the physical names: each realm gets its own identity table **and** its own Cosmos database, both derived from one realm identity so the two can never disagree about which realm they belong to.
 
-| Realm | Identity table | Cosmos database |
+| Realm | Identity table, and the others when tables are the database | Cosmos database |
 | --- | --- | --- |
 | `default` (or unset) | `LoginIdentityKeys` | `Login` |
 | anything else | `LoginIdentityKeys{suffix}` | `Login{suffix}` |
@@ -213,7 +251,7 @@ Two deliberate limits:
 
 Production deployments sign tokens with an Azure Key Vault or Managed HSM key (`CloudLoginTokens:SigningKeys:KeyVaultKeyId`), created non-exportable: signatures are computed inside the vault (`CryptographyClient`), rotation is the vault's key-version rotation, and JWKS publishes the enabled versions' public coordinates.
 
-The Cosmos `SigningKeys` fallback remains available and is the default (private keys wrapped with Data Protection, retirement through TTL), so a deployment that configures nothing still runs. A deployment whose policy requires a vault key can make the choice mandatory by setting `CloudLoginTokens:SigningKeys:RequireExplicitStoreChoice` to `true`; startup then fails until either `KeyVaultKeyId` or `AllowCosmosFallback` is set.
+The database fallback (the `SigningKeys` container, or the `LoginSigningKeys` table) remains available and is the default (private keys wrapped with Data Protection, retired when they expire), so a deployment that configures nothing still runs. A deployment whose policy requires a vault key can make the choice mandatory by setting `CloudLoginTokens:SigningKeys:RequireExplicitStoreChoice` to `true`; startup then fails until either `KeyVaultKeyId` or `AllowCosmosFallback` is set. The setting keeps its name on Table Storage, where it allows the table.
 
 The fallback lives in its own `SigningKeys` container in the core database, while refresh-token families live in `Sessions`; no expiring security state remains outside the core model.
 
@@ -227,6 +265,7 @@ builder.AddCloudLoginWeb(options =>
 
     options.Core = new CloudLoginCoreConfiguration
     {
+        Database = CloudLoginDatabases.Cosmos, // the default; TableStorage needs no Cosmos at all
         RealmId = "default",           // isolates identity keys and audit partitions
         DatabaseId = "Login",          // Cosmos database holding the seven containers - the default
         InvitationLifetime = TimeSpan.FromDays(14),
@@ -248,7 +287,7 @@ The same section binds from configuration under `CloudLogin:Core` for Aspire-pro
 
 ### CloudLogin creates its own database and containers
 
-CloudLogin owns its schema. On startup it creates the `Login` database and its containers, so
+CloudLogin owns its schema. On startup it creates the `Login` database and its containers, or its tables, so
 **no external provisioning step is required**:
 
 ```csharp

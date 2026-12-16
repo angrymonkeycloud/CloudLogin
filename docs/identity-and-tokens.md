@@ -155,7 +155,8 @@ every signature is computed inside the vault, and rotation becomes the vault's o
 key-version rotation. That is the recommendation, not a requirement: the Cosmos fallback
 is Data Protection-wrapped and TTL-retired, so a deployment that configures nothing still
 runs. Set `SigningKeys:RequireExplicitStoreChoice` to make the choice mandatory where policy
-demands it. See [architecture-core.md](architecture-core.md).
+demands it. On Table Storage the fallback is a table instead, under the same settings.
+See [architecture-core.md](architecture-core.md).
 
 ## What is deliberately not supported
 

@@ -105,7 +105,9 @@ All your preferences for your website will be put inside the CloudLoginConfigura
 
 - Cloud login can work with and without database connection, without a database, all users will be treated as guests and will not have accounts on your website.
 
-- To add a database you should add the following code:
+- Records can also live in Azure Table Storage alone, without Cosmos: see [Choosing the database](docs/architecture-core.md#choosing-the-database).
+
+- To add a Cosmos database you should add the following code:
 
 ```csharp
 Cosmos = new CosmosDatabase(builder.Configuration.GetSection("Cosmos")),

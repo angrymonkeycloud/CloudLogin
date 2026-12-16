@@ -93,7 +93,7 @@ public abstract class V3ControllerBase(CloudLoginWebConfiguration configuration,
             Format = input.Format.ToString(),
             Value = input.Input,
             IsPrimary = input.IsPrimary,
-            IsVerified = true,
+            IsVerified = input.IsVerified,
             Providers = [.. input.Providers.Select(provider => provider.Code)]
         })];
 }

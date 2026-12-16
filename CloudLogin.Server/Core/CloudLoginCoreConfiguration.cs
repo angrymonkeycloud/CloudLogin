@@ -156,8 +156,7 @@ public static class CloudLoginCoreContainers
 }
 
 /// <summary>
-/// Configuration of CloudLogin's seven-container Cosmos model, Table Storage identity index,
-/// and application services.
+/// Configuration of CloudLogin's database, its Table Storage identity index, and its application services.
 /// </summary>
 public sealed class CloudLoginCoreConfiguration
 {
@@ -166,6 +165,13 @@ public sealed class CloudLoginCoreConfiguration
     /// authorities share storage accounts. Independent of document SchemaVersion.
     /// </summary>
     public string RealmId { get; set; } = CloudLoginCoreContainers.DefaultRealmId;
+
+    /// <summary>
+    /// Where users, sessions and everything else are kept: Cosmos by default, or
+    /// <see cref="CloudLoginDatabases.TableStorage"/> for a site a single storage account is enough for.
+    /// </summary>
+    /// <remarks>Choose it before anyone registers: changing it later starts an empty login, because nothing is copied across.</remarks>
+    public CloudLoginDatabases Database { get; set; } = CloudLoginDatabases.Cosmos;
 
     private string? _databaseId;
 
@@ -192,10 +198,10 @@ public sealed class CloudLoginCoreConfiguration
     /// <summary>Whether <see cref="DatabaseId"/> was named by the application rather than derived from the realm.</summary>
     internal bool DatabaseIdExplicitlyConfigured { get; private set; }
 
-    /// <summary>How long workspace invitations stay open. Enforced via Cosmos TTL.</summary>
+    /// <summary>How long workspace invitations stay open.</summary>
     public TimeSpan InvitationLifetime { get; set; } = TimeSpan.FromDays(14);
 
-    /// <summary>Audit event retention, enforced via Cosmos TTL on the AuditEvents container.</summary>
+    /// <summary>How long audit events are kept.</summary>
     public TimeSpan AuditRetention { get; set; } = TimeSpan.FromDays(400);
 
     /// <summary>Absolute lifetime of one refresh-token family; rotation never extends it.</summary>

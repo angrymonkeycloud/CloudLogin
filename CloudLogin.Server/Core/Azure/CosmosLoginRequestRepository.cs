@@ -168,13 +168,13 @@ public sealed class CosmosAuditEventRepository(CosmosCoreDatabase database) : IA
         if (query.From is { } from)
         {
             conditions.Add("c.OccurredOn >= @from");
-            parameters.Add(("@from", from.UtcDateTime));
+            parameters.Add(("@from", from.ToUniversalTime()));
         }
 
         if (query.To is { } to)
         {
             conditions.Add("c.OccurredOn < @to");
-            parameters.Add(("@to", to.UtcDateTime));
+            parameters.Add(("@to", to.ToUniversalTime()));
         }
 
         return (conditions.Count == 0 ? string.Empty : " WHERE " + string.Join(" AND ", conditions), parameters);

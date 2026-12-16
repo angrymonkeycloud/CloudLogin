@@ -228,6 +228,22 @@ public sealed class CloudLoginAspireHostingTests
     }
 
     [Fact]
+    public async Task Table_storage_alone_reaches_the_server_without_anything_of_cosmos()
+    {
+        IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(
+            new DistributedApplicationOptions { Args = ["--operation", "publish"], DisableDashboard = true });
+
+        ICloudLoginServerBuilder login = builder.AddCloudLoginProject("login", configuration => configuration.Core.Database = CloudLoginDatabases.TableStorage);
+        login.WithReference(builder.AddAzureStorage("storage"));
+
+        Dictionary<string, object> environment = await ReadEnvironmentAsync(login.Resource, DistributedApplicationOperation.Publish);
+
+        Assert.Equal("TableStorage", environment[CloudLoginConfigurationKeys.Core.Database].ToString());
+        Assert.Contains("Storage:AccountName", environment);
+        Assert.DoesNotContain(environment.Keys, key => key.StartsWith("Cosmos", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Projection_EmitsNoObsoleteSingleContainerCosmosKeys()
     {
         // V3 opens its own database with fixed container names; sending the legacy names would

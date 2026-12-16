@@ -178,6 +178,9 @@ public static class CloudLoginConfigurationExtensions
 
         switch (projectProvider)
         {
+            case LoginProviders.PasswordProviderConfiguration password:
+                defaults[$"{sectionName}:{nameof(password.AllowUnverifiedRegistration)}"] = password.AllowUnverifiedRegistration.ToString();
+                break;
             case LoginProviders.MicrosoftProviderConfiguration microsoft:
                 defaults[$"{sectionName}:ClientId"] = microsoft.ClientId;
                 defaults[$"{sectionName}:ClientSecret"] = microsoft.ClientSecret;

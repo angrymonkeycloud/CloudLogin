@@ -14,29 +14,33 @@ namespace AngryMonkey.CloudLogin.Server.Core;
 public static class CoreServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the modern storage core: the seven-container Cosmos database, the Table Storage
+    /// Registers the storage core: the repositories of the configured database, the Table Storage
     /// identity index and the application services used by the CloudLogin authority.
     /// </summary>
     public static IServiceCollection AddCloudLoginCore(this IServiceCollection services, CloudLoginWebConfiguration configuration)
     {
-        // No Cosmos account means no Cosmos storage to build a core over: a host running on its
-        // own ICloudLoginStore (the demos, tests, an in-memory harness) keeps the store it
-        // registered rather than having it replaced by an adapter with nothing to talk to. The
-        // registered rather than replacing it with Azure-backed services.
-        if (!configuration.Cosmos.IsValid())
+        // A host with no database of CloudLogin's runs on its own ICloudLoginStore (the demos, tests, an in-memory harness)
+        // and keeps the store it registered.
+        if (!configuration.HasCoreDatabase)
             return services;
 
         CloudLoginCoreConfiguration core = configuration.Core;
         services.TryAddSingleton(core);
         services.TryAddSingleton(configuration.SignInProfiles);
 
-        // ── Azure clients ────────────────────────────────────────────────────
-        services.TryAddSingleton<CosmosCoreDatabase>(provider =>
+        // ── Database ─────────────────────────────────────────────────────────
+        switch (core.Database)
         {
-            CosmosClient client = provider.GetService<CosmosClient>() ?? configuration.Cosmos.CreateClient();
-            return new CosmosCoreDatabase(client, core);
-        });
+            case CloudLoginDatabases.TableStorage:
+                services.AddTableStorageDatabase();
+                break;
 
+            default:
+                services.AddCosmosDatabase(configuration);
+                break;
+        }
+
+        // ── Identity index ───────────────────────────────────────────────────
         if (configuration.AzureStorage is { } storage && storage.IsValid())
         {
             // The identity index is keyed, so the key has to exist before anything can resolve a
@@ -57,17 +61,6 @@ public static class CoreServiceCollectionExtensions
             services.TryAddSingleton<IdentityKeyVerification>();
             services.AddHostedService<CloudLoginIdentityKeyGuard>();
         }
-
-        // ── Repositories ─────────────────────────────────────────────────────
-        services.TryAddSingleton<IUserRepository, CosmosUserRepository>();
-        services.TryAddSingleton<ICredentialRepository, CosmosCredentialRepository>();
-        services.TryAddSingleton<IWorkspaceRepository, CosmosWorkspaceRepository>();
-        services.TryAddSingleton<IWorkspaceAccessRepository, CosmosWorkspaceAccessRepository>();
-        services.TryAddSingleton<ISessionRepository, CosmosSessionRepository>();
-        services.TryAddSingleton<ILoginRequestRepository, CosmosLoginRequestRepository>();
-        services.TryAddSingleton<IAuditEventRepository, CosmosAuditEventRepository>();
-        services.TryAddSingleton<IApplicationRepository, CosmosApplicationRepository>();
-        services.TryAddSingleton<ISecretKeyRepository, CosmosSecretKeyRepository>();
 
         // ── Control plane (the admin portal's services) ──────────────────────
         services.TryAddSingleton(configuration);
@@ -114,9 +107,8 @@ public static class CoreServiceCollectionExtensions
         services.RemoveAll<ICloudLoginWorkspaceRegistry>();
         services.AddScoped<ICloudLoginWorkspaceRegistry, CoreWorkspaceRegistryAdapter>();
 
-        // Registered before the token issuer's TryAdd, so refresh tokens and the Cosmos
-        // signing-key fallback live in the core model too — no expiring security state
-        // remains outside it.
+        // Registered before the token issuer's TryAdd, so refresh tokens and signing keys live in
+        // the core model too — no expiring security state remains outside it.
         services.RemoveAll<Tokens.ICloudLoginTokenStore>();
         services.AddSingleton<Tokens.ICloudLoginTokenStore, CoreTokenStoreAdapter>();
 
@@ -126,5 +118,42 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<Verification.ICloudLoginVerificationStore, CoreVerificationStore>();
 
         return services;
+    }
+
+    // A new database is a value in CloudLoginDatabases, a method like these two, and its own implementations of the same contracts.
+
+    private static void AddCosmosDatabase(this IServiceCollection services, CloudLoginWebConfiguration configuration)
+    {
+        services.TryAddSingleton<CosmosCoreDatabase>(provider => new(provider.GetService<CosmosClient>() ?? configuration.Cosmos.CreateClient(), configuration.Core));
+        services.TryAddSingleton<ICoreDatabase>(provider => provider.GetRequiredService<CosmosCoreDatabase>());
+
+        services.TryAddSingleton<IUserRepository, CosmosUserRepository>();
+        services.TryAddSingleton<ICredentialRepository, CosmosCredentialRepository>();
+        services.TryAddSingleton<IWorkspaceRepository, CosmosWorkspaceRepository>();
+        services.TryAddSingleton<IWorkspaceAccessRepository, CosmosWorkspaceAccessRepository>();
+        services.TryAddSingleton<ISessionRepository, CosmosSessionRepository>();
+        services.TryAddSingleton<ILoginRequestRepository, CosmosLoginRequestRepository>();
+        services.TryAddSingleton<IAuditEventRepository, CosmosAuditEventRepository>();
+        services.TryAddSingleton<IApplicationRepository, CosmosApplicationRepository>();
+        services.TryAddSingleton<ISecretKeyRepository, CosmosSecretKeyRepository>();
+        services.TryAddSingleton<ISigningKeyRepository, CosmosSigningKeyRepository>();
+    }
+
+    private static void AddTableStorageDatabase(this IServiceCollection services)
+    {
+        services.TryAddSingleton<TableCoreDatabase>();
+        services.TryAddSingleton<ICoreDatabase>(provider => provider.GetRequiredService<TableCoreDatabase>());
+        services.AddHostedService<TableExpiredRowCleaner>();
+
+        services.TryAddSingleton<IUserRepository, TableUserRepository>();
+        services.TryAddSingleton<ICredentialRepository, TableCredentialRepository>();
+        services.TryAddSingleton<IWorkspaceRepository, TableWorkspaceRepository>();
+        services.TryAddSingleton<IWorkspaceAccessRepository, TableWorkspaceAccessRepository>();
+        services.TryAddSingleton<ISessionRepository, TableSessionRepository>();
+        services.TryAddSingleton<ILoginRequestRepository, TableLoginRequestRepository>();
+        services.TryAddSingleton<IAuditEventRepository, TableAuditEventRepository>();
+        services.TryAddSingleton<IApplicationRepository, TableApplicationRepository>();
+        services.TryAddSingleton<ISecretKeyRepository, TableSecretKeyRepository>();
+        services.TryAddSingleton<ISigningKeyRepository, TableSigningKeyRepository>();
     }
 }

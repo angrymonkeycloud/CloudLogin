@@ -1,53 +1,29 @@
 using AngryMonkey.CloudLogin.Server.Core.Abstractions;
-using AngryMonkey.CloudLogin.Server.Core.Azure;
 using AngryMonkey.CloudLogin.Server.Core.Domain;
 using AngryMonkey.CloudLogin.Server.Tokens;
-using Microsoft.Azure.Cosmos;
 
 namespace AngryMonkey.CloudLogin.Server.Core.Application;
 
 /// <summary>
 /// Serves the <see cref="ICloudLoginTokenStore"/> contract — refresh tokens addressed by hash, revocation
-/// by family, session, or user — from the core <c>Sessions</c> container, and keeps the Cosmos
-/// signing-key fallback in its own <c>SigningKeys</c> container. With this in place, a
+/// by family, session, or user — from the core session repository, and the signing keys
+/// a deployment without Key Vault keeps in its database. With this in place, a
 /// core-enabled deployment holds no expiring security state outside the core model.
 /// </summary>
 public sealed class CoreTokenStoreAdapter(
     ISessionRepository sessions,
-    CosmosCoreDatabase database,
+    ISigningKeyRepository signingKeys,
     CloudLoginCoreConfiguration configuration,
     ILogoutNotifier? notifier = null) : ICloudLoginTokenStore, IAtomicCloudLoginTokenStore, ICloudLoginSessionOwnerLookup
 {
     private readonly ISessionRepository _sessions = sessions;
-    private readonly CosmosCoreDatabase _database = database;
     private readonly CloudLoginCoreConfiguration _configuration = configuration;
 
-    // ── Signing keys (the explicit Cosmos fallback container) ────────────────
+    // ── Signing keys ──────────────────────────────────────────────────────────
 
-    public async Task<IReadOnlyList<CloudLoginSigningKey>> GetSigningKeysAsync(CancellationToken cancellationToken = default)
-    {
-        Container container = await _database.GetContainerAsync(CloudLoginCoreContainers.SigningKeysFallback, cancellationToken);
+    public Task<IReadOnlyList<CloudLoginSigningKey>> GetSigningKeysAsync(CancellationToken cancellationToken = default) => signingKeys.GetAllAsync(cancellationToken);
 
-        QueryDefinition query = new("SELECT VALUE root FROM root WHERE root.pk = 'SigningKey'");
-        List<CloudLoginSigningKey> keys = [];
-
-        using FeedIterator<CloudLoginSigningKey> iterator = container.GetItemQueryIterator<CloudLoginSigningKey>(
-            query, requestOptions: new QueryRequestOptions { PartitionKey = new PartitionKey("SigningKey") });
-
-        while (iterator.HasMoreResults)
-        {
-            FeedResponse<CloudLoginSigningKey> page = await iterator.ReadNextAsync(cancellationToken);
-            keys.AddRange(page);
-        }
-
-        return keys;
-    }
-
-    public async Task SaveSigningKeyAsync(CloudLoginSigningKey key, CancellationToken cancellationToken = default)
-    {
-        Container container = await _database.GetContainerAsync(CloudLoginCoreContainers.SigningKeysFallback, cancellationToken);
-        await container.UpsertItemAsync(key, new PartitionKey(key.PartitionKeyValue), cancellationToken: cancellationToken);
-    }
+    public Task SaveSigningKeyAsync(CloudLoginSigningKey key, CancellationToken cancellationToken = default) => signingKeys.SaveAsync(key, cancellationToken);
 
     // ── Refresh tokens over the Sessions container ────────────────────────────
 

@@ -22,6 +22,9 @@ namespace AngryMonkey.CloudLogin.Services
 
         public SelectedInput? Input { get; set; }
 
+        /// <summary>The deployment sends no codes, so no step asks for one.</summary>
+        public bool RegistersWithoutCode { get; set; }
+
         public event Action? OnStateChanged;
 
         public async Task InitializeProcess(AuthenticationProcess process)
@@ -133,7 +136,7 @@ namespace AngryMonkey.CloudLogin.Services
 
                 case ProcessStep.RegistrationPasswordVerification:
                     Title = "Complete Registration";
-                    Subtitle = "Enter the verification code and create a password to complete registration.";
+                    Subtitle = RegistersWithoutCode ? "Create a password to complete registration." : "Enter the verification code and create a password to complete registration.";
                     DisplayInputValue = true;
                     break;
 

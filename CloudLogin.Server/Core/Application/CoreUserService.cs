@@ -73,6 +73,7 @@ public sealed class CoreUserService(
                 Input = contact.Value,
                 Format = Enum.TryParse(contact.Format, out CloudLoginInputFormat format) ? format : CloudLoginInputFormat.Other,
                 IsPrimary = contact.IsPrimary,
+                IsVerified = contact.IsVerified,
                 PhoneNumberCountryCode = contact.PhoneNumberCountryCode,
                 PhoneNumberCallingCode = contact.PhoneNumberCallingCode
             };
@@ -146,7 +147,8 @@ public sealed class CoreUserService(
             if (previousContacts.Any(previous => previous.ContactId == contact.ContactId))
                 continue;
 
-            added.Add(ContactIdentity(contact));
+            // Only a registration may bring an unverified address, where the deployment allows it. It can never be added later.
+            added.Add(ContactIdentity(contact) with { AcceptsUnverified = isCreate });
         }
 
         List<UserContact> removed = [.. previousContacts.Where(previous =>
@@ -281,7 +283,7 @@ public sealed class CoreUserService(
             Value = input.Input,
             NormalizedValue = normalizedValue,
             IsPrimary = input.IsPrimary,
-            IsVerified = true, // Legacy inputs were only ever added through verified flows.
+            IsVerified = previous?.IsVerified ?? input.IsVerified, // What is stored wins: saving a profile verifies nothing.
             PhoneNumberCountryCode = input.PhoneNumberCountryCode,
             PhoneNumberCallingCode = input.PhoneNumberCallingCode,
             ProviderCodes = [.. input.Providers.Select(provider => provider.Code).Distinct(StringComparer.OrdinalIgnoreCase)]

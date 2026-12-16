@@ -1,4 +1,5 @@
 using AngryMonkey.CloudLogin.Server.Core;
+using AngryMonkey.CloudLogin.Server.Core.Abstractions;
 using Microsoft.Azure.Cosmos;
 
 namespace AngryMonkey.CloudLogin.Server.Core.Azure;
@@ -12,8 +13,10 @@ namespace AngryMonkey.CloudLogin.Server.Core.Azure;
 /// <c>ttl</c>. Users and Workspaces never hold expiring documents and get no TTL at all.
 /// </para>
 /// </summary>
-public sealed class CosmosCoreDatabase(CosmosClient client, CloudLoginCoreConfiguration configuration)
+public sealed class CosmosCoreDatabase(CosmosClient client, CloudLoginCoreConfiguration configuration) : ICoreDatabase
 {
+    public string Description => $"Cosmos database '{_configuration.DatabaseId}'";
+
     private readonly CosmosClient _client = client;
     private readonly CloudLoginCoreConfiguration _configuration = configuration;
 

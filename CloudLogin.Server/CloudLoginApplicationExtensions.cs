@@ -1,5 +1,9 @@
 using AngryMonkey.CloudLogin;
+using AngryMonkey.CloudLogin.Server;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.Extensions.Logging;
 
 namespace Microsoft.AspNetCore.Builder;
 
@@ -19,6 +23,11 @@ public static class CloudLoginApplicationExtensions
             app.ApplicationServices.GetService(typeof(AngryMonkey.CloudLogin.Server.CloudLoginCrossSiteExemptions))
                 as AngryMonkey.CloudLogin.Server.CloudLoginCrossSiteExemptions;
 
+        CloudLoginOldAddresses? oldAddresses = app.ApplicationServices.GetService(typeof(IActionDescriptorCollectionProvider)) is IActionDescriptorCollectionProvider actions
+            && app.ApplicationServices.GetService(typeof(ILoggerFactory)) is ILoggerFactory loggers
+            ? new CloudLoginOldAddresses(actions, loggers.CreateLogger("AngryMonkey.CloudLogin.OldAddresses"))
+            : null;
+
         app.UseRateLimiter();
         app.Use(async (context, next) =>
         {
@@ -30,13 +39,18 @@ public static class CloudLoginApplicationExtensions
             headers["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
 
             PathString path = context.Request.Path;
-            if (path.StartsWithSegments("/CloudLogin") ||
+            if (IsCloudLoginAction(context) ||
+                path.StartsWithSegments("/CloudLogin") ||
                 path.StartsWithSegments("/Account") ||
+                path.StartsWithSegments("/device") ||
+                path.StartsWithSegments("/qr") ||
                 path.StartsWithSegments("/auth"))
             {
                 headers.CacheControl = "no-store, no-cache, max-age=0";
                 headers.Pragma = "no-cache";
             }
+
+            oldAddresses?.Mark(context);
 
             if (!IsRemoteAuthenticationCallback(path) &&
                 exemptions?.Covers(path) != true &&
@@ -73,6 +87,10 @@ public static class CloudLoginApplicationExtensions
 
         return app;
     }
+
+    /// <summary>Whether the request reached one of CloudLogin's own controllers, whatever its address.</summary>
+    private static bool IsCloudLoginAction(HttpContext context) =>
+        context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerTypeInfo.Assembly.GetName().Name?.StartsWith("AngryMonkey.CloudLogin", StringComparison.Ordinal) == true;
 
     /// <summary>
     /// Whether the path is a remote authentication callback such as <c>/signin-microsoft</c>.

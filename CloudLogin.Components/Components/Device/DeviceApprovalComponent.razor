@@ -1,0 +1,192 @@
+@using System.Net
+@using System.Web
+@using AngryMonkey.CloudLogin.V3
+
+@rendermode @(new InteractiveWebAssemblyRenderMode(false))
+
+@inject ICloudLogin cloudLogin
+@inject NavigationManager navigationManager
+
+@namespace AngryMonkey.CloudLogin
+
+@* A device (a TV, a CLI) shows a code and this page's address; the person types the code here. A code in the link (?user_code=) opens
+   the approval only for a device the authority lets sign in from a link: the person still compares the code and presses Approve. *@
+
+<div class="cloudlogin-device">
+    <div class="cloudlogin-device-panel">
+        @if (!string.IsNullOrEmpty(Logo))
+        {
+            <img class="cloudlogin-device-logo" src="@Logo" alt="" />
+        }
+
+        @if (!RendererInfo.IsInteractive || user is null)
+        {
+            <p class="cloudlogin-device-text">Loading...</p>
+        }
+        else if (done is not null)
+        {
+            <h1 class="cloudlogin-device-title">@done</h1>
+            <p class="cloudlogin-device-text">You can close this page and go back to the device.</p>
+        }
+        else if (pending is null)
+        {
+            <h1 class="cloudlogin-device-title">Sign in a device</h1>
+            <p class="cloudlogin-device-text">Enter the code the device shows.</p>
+            <form class="cloudlogin-device-form" @onsubmit="FindAsync" @onsubmit:preventDefault>
+                <label class="cloudlogin-device-field">
+                    <span>Code</span>
+                    <input @bind="code" required placeholder="BCDF-GHJK" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus />
+                </label>
+                @Error
+                <div class="cloudlogin-device-actions">
+                    <button type="submit" class="cloudlogin-device-button" disabled="@busy">Continue</button>
+                </div>
+            </form>
+        }
+        else
+        {
+            <h1 class="cloudlogin-device-title">Sign in @pending.ClientDescription</h1>
+            <p class="cloudlogin-device-text">Check that the device shows this code:</p>
+            <p class="cloudlogin-device-code">@pending.UserCode</p>
+            <p class="cloudlogin-device-text">It will be signed in as <strong>@Who</strong>.</p>
+            <p class="cloudlogin-device-warning" role="note">Only approve a code shown on a device you are signing in yourself, never one that someone sent you.</p>
+            @Error
+            <div class="cloudlogin-device-actions">
+                <button type="button" class="cloudlogin-device-button" disabled="@busy" @onclick="ApproveAsync">Approve</button>
+                <button type="button" class="cloudlogin-device-button _quiet" disabled="@busy" @onclick="DenyAsync">Deny</button>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public string? Logo { get; set; }
+
+    /// <summary>
+    /// Where a person whose sign-in ended goes. By default it clears the dead sign-in and comes back to this page, link code
+    /// included, where they sign in again.
+    /// </summary>
+    [Parameter] public string? SignInPath { get; set; }
+
+    /// <summary>
+    /// A QR sign-in's request (<c>/qr/{id}</c>) instead of a device code: the page shows the code the QR screen shows beside it,
+    /// and Approve hands that screen this person's sign-in.
+    /// </summary>
+    [Parameter] public Guid? RequestId { get; set; }
+
+    private CloudUser? user;
+    private V3DevicePendingResponse? pending;
+    private string? code, error, done;
+    private bool busy;
+
+    private CloudLoginDeviceClient Devices => (cloudLogin as CloudLoginClient)?.Devices
+        ?? throw new InvalidOperationException("Device approval runs in the browser, against the authority's API.");
+
+    private string Who => user?.PrimaryEmailAddress?.Input is { Length: > 0 } email
+        ? user.DisplayName is { Length: > 0 } name ? $"{name} ({email})" : email
+        : user?.DisplayName ?? "you";
+
+    private RenderFragment? Error => error is null ? null : @<p class="cloudlogin-device-error" role="alert">@error</p>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!RendererInfo.IsInteractive)
+            return;
+
+        user = await cloudLogin.CurrentUser();
+
+        if (user is null)
+        {
+            string here = "/" + navigationManager.ToBaseRelativePath(navigationManager.Uri);
+            navigationManager.NavigateTo(SignInPath ?? $"/logout?referer={Uri.EscapeDataString(here)}", forceLoad: true);
+            return;
+        }
+
+        if (RequestId is { } requestId)
+        {
+            pending = new V3DevicePendingResponse { UserCode = LoginRequestCodes.For(requestId), ClientDescription = "another device", ExpiresOn = DateTimeOffset.MaxValue };
+            return;
+        }
+
+        string? linkCode = HttpUtility.ParseQueryString(new Uri(navigationManager.Uri).Query)["user_code"];
+
+        if (!string.IsNullOrWhiteSpace(linkCode))
+            await RunAsync(async () =>
+            {
+                pending = await Devices.GetPendingAsync(linkCode, fromLink: true);
+
+                if (pending is null)
+                    error = "No device is waiting for this link. Enter the code the device shows.";
+            });
+    }
+
+    private Task FindAsync() => RunAsync(async () =>
+    {
+        pending = await Devices.GetPendingAsync(code ?? "");
+
+        if (pending is null)
+            error = "No device is waiting with this code. Check the code, or start signing in again on the device.";
+    });
+
+    private Task ApproveAsync() => RunAsync(async () =>
+    {
+        if (RequestId is { } requestId)
+        {
+            try
+            {
+                await cloudLogin.CreateLoginRequest(user!.Id, requestId);
+                done = "The device is signed in";
+            }
+            catch (Exception exception) when (exception is not HttpRequestException)
+            {
+                error = "The device could not be signed in. Show a new QR code on it and try again.";
+            }
+        }
+        else if (await Devices.ApproveAsync(pending!.UserCode))
+            done = "The device is signed in";
+        else
+            Restart("The device could not be signed in. The code may have expired, or this device asks you to sign in here another way first.");
+    });
+
+    private Task DenyAsync() => RunAsync(async () =>
+    {
+        if (RequestId is not null)
+            done = "The sign-in was denied";
+        else if (await Devices.DenyAsync(pending!.UserCode))
+            done = "The sign-in was denied";
+        else
+            Restart("This code is no longer waiting. Start signing in again on the device.");
+    });
+
+    private void Restart(string message)
+    {
+        pending = null;
+        code = null;
+        error = message;
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        busy = true;
+        error = null;
+
+        try
+        {
+            await action();
+        }
+        catch (HttpRequestException exception)
+        {
+            error = exception.StatusCode switch
+            {
+                HttpStatusCode.NotImplemented => "Device sign-in is not set up on this sign-in service.",
+                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "Your sign-in has ended. Reload this page to sign in again.",
+                null => "The sign-in service could not be reached. Try again.",
+                _ => "Something went wrong. Try again."
+            };
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

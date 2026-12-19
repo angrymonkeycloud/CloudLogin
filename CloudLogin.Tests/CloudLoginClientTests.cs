@@ -21,7 +21,7 @@ public class CloudLoginClientTests
 
         Assert.Equal("/Account", target);
         Assert.Equal(
-            "https://login.example/CloudLogin/Login/Complete?isMobileApp=false",
+            "https://login.example/api/sign-in/complete?isMobileApp=false",
             handler.LastRequestUri?.AbsoluteUri);
     }
 

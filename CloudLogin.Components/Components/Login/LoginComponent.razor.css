@@ -383,7 +383,7 @@
 }
 /* Microsoft account-inspired CloudLogin surface */
 .amc-cloudlogin {
-  width: calc(min(440px, calc(100% - 32px)));
+  width: min(440px, calc(100% - 32px));
   margin: 32px auto;
   padding: 40px 44px 36px;
   overflow: visible;
@@ -590,6 +590,19 @@
 .amc-cloudlogin .--disable {
   cursor: not-allowed;
   opacity: 0.45;
+}
+.amc-cloudlogin-qrcode {
+  padding: 0.75rem;
+  text-align: center;
+  font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2rem);
+  font-weight: var(--amc-font-strong, 600);
+  letter-spacing: 0.15em;
+  background: var(--cloudlogin-surface, var(--amc-color-surface-subtle, #f1f1f1));
+  border-radius: var(--cloudlogin-radius, var(--amc-radius-control, 0.5rem));
+}
+.amc-cloudlogin-qrcode-hint {
+  text-align: center;
+  font-size: var(--amc-font-small, 0.875rem);
 }
 @media only screen and (max-width: 520px) {
   .amc-cloudlogin {

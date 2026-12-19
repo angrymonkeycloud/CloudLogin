@@ -7,6 +7,7 @@ namespace AngryMonkey.CloudLogin.API.V3;
 
 [Authorize]
 [Route("api/v3/activity")]
+[Route("api/activity")]
 public sealed class V3ActivityMapController(CloudLoginWebConfiguration configuration, ICloudLogin server, IHttpClientFactory clients) : ControllerBase
 {
 

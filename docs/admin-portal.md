@@ -6,7 +6,7 @@ deliberately limited to identity, authentication, sessions, applications and acc
 from the applications it serves does not belong in it.
 
 The console is the `AdminComponent` in `CloudLogin.Components`, shown at the account page's admin route. It
-calls `api/v3/admin/*` on the authority through `CloudLoginClient.Admin` (`CloudLoginAdminClient`), signed in
+calls `api/admin/*` on the authority through `CloudLoginClient.Admin` (`CloudLoginAdminClient`), signed in
 with the same cookie as the rest of the account pages.
 
 ## Who may do what
@@ -34,7 +34,7 @@ removed or disabled, and an administrator cannot disable their own account.
 
 ## Adding, changing and removing administrators
 
-The Administrators tab, or `PUT api/v3/admin/administrators/{userId}/roles` with the full list of roles the account
+The Administrators tab, or `PUT api/admin/administrators/{userId}/roles` with the full list of roles the account
 should hold. It needs `administrators.manage`, which only a full administrator has.
 
 - **Add**: find the person, choose what they can do, and save. Only an active account can be given access. A new
@@ -83,7 +83,7 @@ For each one the authority records the origins it was seen at (from the return U
 back-channel logout URL it announced, when it was first and last seen, the last secret key it used, its active
 sessions, and whether it is dormant (not seen for 90 days).
 
-An administrator can act on an application in the Applications tab or through `api/v3/admin/applications`:
+An administrator can act on an application in the Applications tab or through `api/admin/applications`:
 
 - **Block**, with an optional reason. The application is refused from then on, at sign-in, at the token
   endpoints and at refresh, and every session it holds ends. The response gives the number of sessions ended.
@@ -107,16 +107,16 @@ Keys come from two places:
   an id of `deployment-` and 12 hex characters, get a record the first time they are used (last used on and by),
   and can be revoked here. The revocation is stored and wins over configuration, so a redeployment that declares
   the same key again does not bring it back.
-- **Admin-created keys**, from the Secret keys tab or `POST api/v3/admin/secret-keys` with `{ label, expiresOn? }`.
+- **Admin-created keys**, from the Secret keys tab or `POST api/admin/secret-keys` with `{ label, expiresOn? }`.
   Create as many as you like, with or without an expiry. The expiry must be in the future; the label is at most
   60 characters and defaults to "Secret key". A key looks like `clsk_` followed by 32 random bytes in base64url.
 
 The secret is shown once, in the `keyValue` field of the create response. Only its SHA-256 hash and a short
 prefix are stored, so it cannot be shown again; if it is lost, create a new one.
 
-Revoking a key (`POST api/v3/admin/secret-keys/{id}/revoke`) takes effect immediately for every website using it,
-and it stays refused even during a registry outage. `GET api/v3/admin/secret-keys` lists every key and
-`GET api/v3/admin/secret-keys/expiring?withinDays=30` lists those that are expired or expire within that window.
+Revoking a key (`POST api/admin/secret-keys/{id}/revoke`) takes effect immediately for every website using it,
+and it stays refused even during a registry outage. `GET api/admin/secret-keys` lists every key and
+`GET api/admin/secret-keys/expiring?withinDays=30` lists those that are expired or expire within that window.
 
 Admin changes (block, unblock, forget, create, revoke) clear the authority's caches and its last-known snapshot of
 the registry, so an outage right after the change cannot undo it.

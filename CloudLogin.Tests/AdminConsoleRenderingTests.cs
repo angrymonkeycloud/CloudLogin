@@ -82,8 +82,8 @@ public class AdminConsoleRenderingTests
 
     private static Dictionary<string, (HttpStatusCode, object)> OverviewRoutes(V3AdminMeResponse me) => new()
     {
-        ["/api/v3/admin/me"] = (HttpStatusCode.OK, me),
-        ["/api/v3/admin/dashboard"] = (HttpStatusCode.OK, new V3AdminDashboardResponse
+        ["/api/admin/me"] = (HttpStatusCode.OK, me),
+        ["/api/admin/dashboard"] = (HttpStatusCode.OK, new V3AdminDashboardResponse
         {
             Users = 42,
             ActiveSessions = 17,
@@ -93,7 +93,7 @@ public class AdminConsoleRenderingTests
             FailedAuthenticationsLast24Hours = 9,
             RecentEvents = [new V3AdminAuditEventModel { EventId = "e1", EventType = "Application.Created", OccurredOn = DateTimeOffset.UtcNow, ClientId = "portal-app", Result = "Success" }]
         }),
-        ["/api/v3/admin/secret-keys/expiring"] = (HttpStatusCode.OK, new List<V3AdminSecretKeyModel>
+        ["/api/admin/secret-keys/expiring"] = (HttpStatusCode.OK, new List<V3AdminSecretKeyModel>
         {
             new() { Id = "key-1", Label = "Partner websites", Prefix = "clsk_AbCd", Status = "Active", ExpiresOn = DateTimeOffset.UtcNow.AddDays(3) }
         })
@@ -143,7 +143,7 @@ public class AdminConsoleRenderingTests
 
     private static Task<string> RenderAdministratorsAsync(V3AdminMeResponse me, params V3AdministratorResponse[] administrators) =>
         RenderAsync<AdminComponent_Administrators>(
-            new() { ["/api/v3/admin/administrators"] = (HttpStatusCode.OK, administrators.ToList()) },
+            new() { ["/api/admin/administrators"] = (HttpStatusCode.OK, administrators.ToList()) },
             new() { ["Access"] = me });
 
     [Fact]
@@ -189,7 +189,7 @@ public class AdminConsoleRenderingTests
     {
         Dictionary<string, (HttpStatusCode, object)> routes = new()
         {
-            ["/api/v3/admin/me"] = (HttpStatusCode.Forbidden, new { title = "Not permitted", detail = "This account is not a CloudLogin administrator." })
+            ["/api/admin/me"] = (HttpStatusCode.Forbidden, new { title = "Not permitted", detail = "This account is not a CloudLogin administrator." })
         };
 
         string html = await RenderAsync<AdminComponent>(routes);
@@ -203,7 +203,7 @@ public class AdminConsoleRenderingTests
     {
         Dictionary<string, (HttpStatusCode, object)> routes = new()
         {
-            ["/api/v3/admin/applications"] = (HttpStatusCode.OK, new List<V3AdminApplicationResponse> { App(), App("https://site.example", "Website", blocked: true) })
+            ["/api/admin/applications"] = (HttpStatusCode.OK, new List<V3AdminApplicationResponse> { App(), App("https://site.example", "Website", blocked: true) })
         };
 
         string html = await RenderAsync<AdminComponent_Applications>(routes, new() { ["Access"] = Me(true, AllPermissions) });
@@ -221,7 +221,7 @@ public class AdminConsoleRenderingTests
     {
         Dictionary<string, (HttpStatusCode, object)> routes = new()
         {
-            ["/api/v3/admin/applications/portal-app/sessions"] = (HttpStatusCode.OK, new List<V3AdminSessionResponse>())
+            ["/api/admin/applications/portal-app/sessions"] = (HttpStatusCode.OK, new List<V3AdminSessionResponse>())
         };
 
         string manager = await RenderAsync<AdminComponent_ApplicationDetail>(routes, new() { ["Application"] = App(), ["Access"] = Me(true, AllPermissions) });
@@ -248,7 +248,7 @@ public class AdminConsoleRenderingTests
     {
         Dictionary<string, (HttpStatusCode, object)> routes = new()
         {
-            ["/api/v3/admin/secret-keys"] = (HttpStatusCode.OK, new List<V3AdminSecretKeyModel>
+            ["/api/admin/secret-keys"] = (HttpStatusCode.OK, new List<V3AdminSecretKeyModel>
             {
                 new() { Id = "key-1", Label = "Partner websites", Prefix = "clsk_AbCd", Status = "Active", CreatedOn = DateTimeOffset.UtcNow, LastUsedBy = "portal-app", LastUsedOn = DateTimeOffset.UtcNow },
                 new() { Id = "deployment-0123456789ab", Label = "Declared by the deployment", IsDeployment = true, Status = "Active" }
@@ -273,17 +273,17 @@ public class AdminConsoleRenderingTests
     {
         Dictionary<string, (HttpStatusCode, object)> local = new()
         {
-            ["/api/v3/admin/keys"] = (HttpStatusCode.OK, new V3AdminKeysResponse
+            ["/api/admin/keys"] = (HttpStatusCode.OK, new V3AdminKeysResponse
             {
                 Keys = [new V3AdminKeyModel { KeyId = "kid-1", Status = "Active", CreatedOn = DateTimeOffset.UtcNow, SigningExpiresOn = DateTimeOffset.UtcNow.AddDays(3), PublishExpiresOn = DateTimeOffset.UtcNow.AddDays(6), ExpiresSoon = true }]
             }),
-            ["/api/v3/admin/secret-keys/expiring"] = (HttpStatusCode.OK, new List<V3AdminSecretKeyModel>())
+            ["/api/admin/secret-keys/expiring"] = (HttpStatusCode.OK, new List<V3AdminSecretKeyModel>())
         };
 
         Dictionary<string, (HttpStatusCode, object)> vault = new()
         {
-            ["/api/v3/admin/keys"] = (HttpStatusCode.OK, new V3AdminKeysResponse { ManagedInKeyVault = true }),
-            ["/api/v3/admin/secret-keys/expiring"] = (HttpStatusCode.OK, new List<V3AdminSecretKeyModel>())
+            ["/api/admin/keys"] = (HttpStatusCode.OK, new V3AdminKeysResponse { ManagedInKeyVault = true }),
+            ["/api/admin/secret-keys/expiring"] = (HttpStatusCode.OK, new List<V3AdminSecretKeyModel>())
         };
 
         string localHtml = await RenderAsync<AdminComponent_Security>(local, new() { ["Access"] = Me(true, AllPermissions) });

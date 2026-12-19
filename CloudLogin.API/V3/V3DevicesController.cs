@@ -21,6 +21,7 @@ public sealed class V3DevicesController(CloudLoginWebConfiguration configuration
     : V3ControllerBase(configuration, server)
 {
     [HttpGet]
+    [ReplacedBy("api/devices")]
     public async Task<ActionResult<List<V3SignedInDeviceResponse>>> GetMine()
     {
         SetNoStore();
@@ -40,6 +41,7 @@ public sealed class V3DevicesController(CloudLoginWebConfiguration configuration
 
     /// <summary>Signs one device out. Answers 404 for an id that is not this account's.</summary>
     [HttpDelete("{deviceId}")]
+    [ReplacedBy("api/devices/{deviceId}")]
     public async Task<ActionResult> SignOut(string deviceId)
     {
         SetNoStore();
@@ -65,6 +67,7 @@ public sealed class V3DevicesController(CloudLoginWebConfiguration configuration
     /// </para>
     /// </summary>
     [HttpDelete]
+    [ReplacedBy("api/devices")]
     public async Task<ActionResult<V3RevokeOtherDevicesResponse>> SignOutOthers()
     {
         SetNoStore();

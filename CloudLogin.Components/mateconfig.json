@@ -96,6 +96,11 @@
       "minify": false
     },
     {
+      "input": "Components/Device/DeviceApprovalComponent.razor.less",
+      "output": "Components/Device/DeviceApprovalComponent.razor.css",
+      "minify": false
+    },
+    {
       "input": "Src/cloudlogin-account.less",
       "output": "wwwroot/cloudlogin-account.css"
     }

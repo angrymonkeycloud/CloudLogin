@@ -8,7 +8,7 @@ public class LogoutTests
     private const string AuthorityHostName = "login.test";
 
     private static async Task<bool> AuthoritySignedInAsync(TestBrowser browser) =>
-        (await browser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Login/Complete?referer=/Account", initiatorHost: AuthorityHostName)).Status == HttpStatusCode.OK;
+        (await browser.NavigateAsync($"{AuthorityHost.Origin}/api/sign-in/complete?referer=/account", initiatorHost: AuthorityHostName)).Status == HttpStatusCode.OK;
 
     [Fact]
     public async Task AnApplicationWhoseHostnameIsInNoAllowlist_CompletesALogoutThroughTheAuthority()
@@ -58,7 +58,7 @@ public class LogoutTests
         TestBrowser browser = ecosystem.NewBrowser();
         await EcosystemFlow.LoginAsync(browser, app);
 
-        BrowserResponse result = await browser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Logout?referer={Uri.EscapeDataString("https://evil.test/phish")}", initiatorHost: AuthorityHostName);
+        BrowserResponse result = await browser.NavigateAsync($"{AuthorityHost.Origin}/logout?referer={Uri.EscapeDataString("https://evil.test/phish")}", initiatorHost: AuthorityHostName);
 
         Assert.Equal(AuthorityHostName, result.FinalUrl.Host);
         Assert.NotEqual("evil.test", result.FinalUrl.Host);
@@ -80,7 +80,7 @@ public class LogoutTests
         TestBrowser browser = ecosystem.NewBrowser();
         await EcosystemFlow.LoginAsync(browser, app);
 
-        BrowserResponse forged = await browser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Logout?referer=cltx:{Guid.NewGuid():N}", initiatorHost: "attacker.example");
+        BrowserResponse forged = await browser.NavigateAsync($"{AuthorityHost.Origin}/logout?referer=cltx:{Guid.NewGuid():N}", initiatorHost: "attacker.example");
 
         Assert.Equal(AuthorityHostName, forged.FinalUrl.Host);
         Assert.True(await AuthoritySignedInAsync(browser));
@@ -98,7 +98,7 @@ public class LogoutTests
         TestBrowser browser = ecosystem.NewBrowser();
         await EcosystemFlow.LoginAsync(browser, app);
 
-        await browser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Logout?referer={Uri.EscapeDataString(reference)}", initiatorHost: "attacker.example");
+        await browser.NavigateAsync($"{AuthorityHost.Origin}/logout?referer={Uri.EscapeDataString(reference)}", initiatorHost: "attacker.example");
 
         Assert.True(await AuthoritySignedInAsync(browser));
     }
@@ -150,7 +150,7 @@ public class LogoutTests
         await EcosystemFlow.SignInAtAuthorityOnlyAsync(browser);
         ApiResult begun = await new AuthorityClient(ecosystem.Network).BeginAsync(AuthorityClient.Basic("app-a", "secret-a"), $"{app.Origin}/auth/callback", CloudLoginPkce.CreateState(), CloudLoginPkce.CreateChallenge(CloudLoginPkce.CreateVerifier()));
 
-        await browser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Logout?referer={Uri.EscapeDataString(begun.Property("transaction")!)}", initiatorHost: app.Host);
+        await browser.NavigateAsync($"{AuthorityHost.Origin}/logout?referer={Uri.EscapeDataString(begun.Property("transaction")!)}", initiatorHost: app.Host);
 
         Assert.True(await AuthoritySignedInAsync(browser));
     }
@@ -163,7 +163,7 @@ public class LogoutTests
         TestBrowser browser = ecosystem.NewBrowser();
         await EcosystemFlow.LoginAsync(browser, app);
 
-        BrowserResponse result = await browser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Logout?referer=cltx:{Guid.NewGuid():N}", initiatorHost: AuthorityHostName);
+        BrowserResponse result = await browser.NavigateAsync($"{AuthorityHost.Origin}/logout?referer=cltx:{Guid.NewGuid():N}", initiatorHost: AuthorityHostName);
 
         Assert.Equal(AuthorityHostName, result.FinalUrl.Host);
         Assert.Equal("/", result.FinalUrl.AbsolutePath);
@@ -178,10 +178,10 @@ public class LogoutTests
         TestBrowser browser = ecosystem.NewBrowser();
         await EcosystemFlow.LoginAsync(browser, app);
 
-        await browser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Logout", headers: new Dictionary<string, string> { ["Sec-Fetch-Site"] = "", ["Referer"] = "https://attacker.example/page" });
+        await browser.NavigateAsync($"{AuthorityHost.Origin}/logout", headers: new Dictionary<string, string> { ["Sec-Fetch-Site"] = "", ["Referer"] = "https://attacker.example/page" });
         Assert.True(await AuthoritySignedInAsync(browser));
 
-        await browser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Logout", headers: new Dictionary<string, string> { ["Sec-Fetch-Site"] = "", ["Referer"] = $"{AuthorityHost.Origin}/Account" });
+        await browser.NavigateAsync($"{AuthorityHost.Origin}/logout", headers: new Dictionary<string, string> { ["Sec-Fetch-Site"] = "", ["Referer"] = $"{AuthorityHost.Origin}/account" });
         Assert.False(await AuthoritySignedInAsync(browser));
     }
 
@@ -217,7 +217,7 @@ public class LogoutTests
         TestBrowser browser = ecosystem.NewBrowser();
         await EcosystemFlow.LoginAsync(browser, app);
 
-        BrowserResponse forced = await browser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Logout", initiatorHost: "attacker.example");
+        BrowserResponse forced = await browser.NavigateAsync($"{AuthorityHost.Origin}/logout", initiatorHost: "attacker.example");
 
         Assert.True(await AuthoritySignedInAsync(browser));
         Assert.True((await EcosystemFlow.MeAsync(browser, app)).Authenticated);
@@ -265,8 +265,8 @@ public class LogoutTests
         await EcosystemFlow.SignInAtAuthorityOnlyAsync(browser);
         ecosystem.Network.Routes["legacy.test"] = ecosystem.Network.Routes[app.Host];
 
-        BrowserResponse listed = await browser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Logout?referer={Uri.EscapeDataString("https://legacy.test/after")}", initiatorHost: AuthorityHostName, maxRedirects: 1);
-        BrowserResponse unlisted = await ecosystem.NewBrowser().NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Logout?referer={Uri.EscapeDataString("https://other.test/after")}", initiatorHost: AuthorityHostName, maxRedirects: 1);
+        BrowserResponse listed = await browser.NavigateAsync($"{AuthorityHost.Origin}/logout?referer={Uri.EscapeDataString("https://legacy.test/after")}", initiatorHost: AuthorityHostName, maxRedirects: 1);
+        BrowserResponse unlisted = await ecosystem.NewBrowser().NavigateAsync($"{AuthorityHost.Origin}/logout?referer={Uri.EscapeDataString("https://other.test/after")}", initiatorHost: AuthorityHostName, maxRedirects: 1);
 
         Assert.Equal("legacy.test", listed.Chain[1].Host);
         Assert.DoesNotContain(unlisted.Chain, url => url.Host == "other.test");

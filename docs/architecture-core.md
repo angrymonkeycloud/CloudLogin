@@ -236,7 +236,7 @@ An email or phone identity is only reserved once it has been **verified**. The r
 
 ## Signed-in devices
 
-A **device is a refresh-token family**: an application signing a user in through CloudLogin creates one, and revoking it signs that device out and leaves the others alone. The account page's Security tab lists them, and `GET /api/v3/devices` returns the same data.
+A **device is a refresh-token family**: an application signing a user in through CloudLogin creates one, and revoking it signs that device out and leaves the others alone. The account page's Security tab lists them, and `GET /api/devices` returns the same data.
 
 Each entry carries what the user agent reported (a name such as "Chrome on Windows", a broad type of Desktop / Mobile / Tablet / Unknown, browser and operating system), plus the address seen at sign-in, the address at the most recent token exchange, when the session started, and when it was last active. `IsActive` is false once the session is revoked or past its absolute expiry, and an inactive entry keeps its `RevocationReason` so someone can see *why* a device stopped, `TokenReuseDetected` being the one worth noticing.
 

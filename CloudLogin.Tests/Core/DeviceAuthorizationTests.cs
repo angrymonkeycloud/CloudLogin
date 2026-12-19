@@ -25,7 +25,7 @@ public class DeviceAuthorizationTests
         Assert.Equal(64, start.DeviceCode.Length); // 32 bytes hex: high entropy
         Assert.Contains("-", start.UserCode);
         Assert.Equal("https://login.example/device", start.VerificationUri);
-        Assert.StartsWith(start.VerificationUri + "?user_code=", start.VerificationUriComplete);
+        Assert.DoesNotContain(start.UserCode.Replace("-", ""), start.VerificationUri.ToUpperInvariant());
         Assert.True(start.ExpiresInSeconds > 0);
         Assert.True(start.IntervalSeconds > 0);
 
@@ -148,6 +148,39 @@ public class DeviceAuthorizationTests
 
         Assert.NotNull(pending);
         Assert.Equal("Living room TV", pending!.ClientDescription);
+    }
+
+    [Fact]
+    public async Task A_client_not_allowed_links_gets_no_link_and_its_code_in_a_link_opens_nothing()
+    {
+        DeviceAuthorizationStart start = await BeginAsync();
+
+        Assert.Null(start.VerificationUriComplete);
+        Assert.Null(await _service.GetPendingByUserCodeAsync(start.UserCode, fromLink: true));
+        Assert.NotNull(await _service.GetPendingByUserCodeAsync(start.UserCode));
+    }
+
+    [Fact]
+    public async Task A_link_client_gets_a_link_with_its_code_that_opens_the_approval()
+    {
+        _configuration.DeviceAuthorization.LinkClients.Add("TV-APP");
+        DeviceAuthorizationStart start = await BeginAsync();
+
+        Assert.Equal($"https://login.example/device?user_code={start.UserCode}", start.VerificationUriComplete);
+
+        DeviceApprovalView? pending = await _service.GetPendingByUserCodeAsync(start.UserCode, fromLink: true);
+        Assert.Equal(start.UserCode, pending?.UserCode);
+        Assert.Equal("Living room TV", pending?.ClientDescription);
+    }
+
+    [Fact]
+    public void A_QR_request_code_is_the_same_on_both_screens_and_differs_between_requests()
+    {
+        Guid request = Guid.NewGuid();
+
+        Assert.Equal(LoginRequestCodes.For(request), LoginRequestCodes.For(request));
+        Assert.Matches("^[B-DF-HJ-NP-TV-XZ2-9]{4}-[B-DF-HJ-NP-TV-XZ2-9]{4}$", LoginRequestCodes.For(request));
+        Assert.NotEqual(LoginRequestCodes.For(request), LoginRequestCodes.For(Guid.NewGuid()));
     }
 
     /// <summary>Backdates LastPolledOn so the next poll is not an interval violation.</summary>

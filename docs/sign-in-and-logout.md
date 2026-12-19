@@ -126,7 +126,7 @@ its session id.
 
 1. The application's `/auth/logout?returnUrl=/path` accepts only same-origin requests. It ends the local cookie,
    records the session as revoked locally, then calls `POST /CloudLogin/Authorize/Logout` with its key and
-   a post-logout URL on its own origin, and redirects the browser to `/CloudLogin/Logout?referer=cltx:...`.
+   a post-logout URL on its own origin, and redirects the browser to `/logout?referer=cltx:...`.
 2. The authority spends the reference. A logout is authorized by a live logout transaction opened by an
    authenticated application: it must exist, be unexpired, be unused, and be of the logout kind. The destination is
    the transaction's URL. For a website with a backend that URL had to be https (http only on loopback); for a

@@ -15,6 +15,7 @@ public sealed class V3UsersController(CloudLoginWebConfiguration configuration, 
     // ── Self ──────────────────────────────────────────────────────────────────
 
     [HttpGet("me")]
+    [ReplacedBy("api/users/me")]
     [Authorize]
     public async Task<ActionResult<V3SelfProfileResponse>> GetMe()
     {
@@ -23,6 +24,7 @@ public sealed class V3UsersController(CloudLoginWebConfiguration configuration, 
     }
 
     [HttpPatch("me")]
+    [HttpPatch("/api/users/me")]
     [Authorize]
     public async Task<ActionResult<V3SelfProfileResponse>> UpdateMe([FromBody] V3UpdateProfileRequest request)
     {
@@ -51,6 +53,7 @@ public sealed class V3UsersController(CloudLoginWebConfiguration configuration, 
     // ── Public summary (authorized; V3 has no anonymous user detail) ─────────
 
     [HttpGet("{userId:guid}/summary")]
+    [HttpGet("/api/users/{userId:guid}/summary")]
     [Authorize]
     public async Task<ActionResult<V3PublicUserSummaryResponse>> GetSummary(Guid userId)
     {
@@ -61,6 +64,7 @@ public sealed class V3UsersController(CloudLoginWebConfiguration configuration, 
     // ── Login discovery (anonymous by necessity; rate limited; minimal reply) ─
 
     [HttpPost("discovery")]
+    [HttpPost("/api/users/discovery")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<ActionResult<V3LoginDiscoveryResponse>> Discover(
         [FromBody] V3LoginDiscoveryRequest request, [FromQuery] string? profile, [FromQuery] string? client)
@@ -96,6 +100,7 @@ public sealed class V3UsersController(CloudLoginWebConfiguration configuration, 
     // ── Administrator views ───────────────────────────────────────────────────
 
     [HttpGet]
+    [ReplacedBy("api/users")]
     [Authorize]
     public async Task<ActionResult<List<V3AdminUserResponse>>> GetAll()
     {
@@ -107,6 +112,7 @@ public sealed class V3UsersController(CloudLoginWebConfiguration configuration, 
     }
 
     [HttpGet("{userId:guid}")]
+    [ReplacedBy("api/users/{userId}")]
     [Authorize]
     public async Task<ActionResult<V3AdminUserResponse>> GetById(Guid userId)
     {

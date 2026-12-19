@@ -9,7 +9,8 @@ public static class CloudLoginShared
 {
     /// <summary>
     /// Builds a logout URL for the authentication authority. The authority clears
-    /// its own cookie and then returns to the supplied website or mobile callback.
+    /// its own cookie and then returns to the supplied website or mobile callback. It uses the older address, which every
+    /// login has, since an app can be updated before its login.
     /// </summary>
     public static string BuildLogoutUrl(string loginBaseUrl, string returnUrl, bool isMobileApp = false)
     {

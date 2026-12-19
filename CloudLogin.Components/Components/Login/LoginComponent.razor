@@ -340,6 +340,11 @@
                 {
                     @((MarkupString)QrCodeMarkup)
                     <div class="login-form-title">Scan this to complete sign in on another device</div>
+                    @if (QrCodeRequestId is { } qrRequestId)
+                    {
+                        <div class="amc-cloudlogin-qrcode">@LoginRequestCodes.For(qrRequestId)</div>
+                        <div class="amc-cloudlogin-qrcode-hint">Approve on the other device only if it shows this same code.</div>
+                    }
                 }
 
                 <button class="amc-cloudlogin-provider" @onclick="HideQrCodeLoginAsync">Back</button>

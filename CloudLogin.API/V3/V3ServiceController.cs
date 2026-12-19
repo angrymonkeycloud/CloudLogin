@@ -16,6 +16,7 @@ public sealed class V3ServiceController(CloudLoginWebConfiguration configuration
     : V3ControllerBase(configuration, server)
 {
     [HttpGet("users/{userId:guid}")]
+    [ReplacedBy("api/service/users/{userId}")]
     public async Task<ActionResult<V3ServiceUserResponse>> GetUser(Guid userId)
     {
         CloudUser? user = await Server.GetUserById(userId);

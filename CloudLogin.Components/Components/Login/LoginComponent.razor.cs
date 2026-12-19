@@ -762,7 +762,7 @@ public partial class LoginComponent : IDisposable
 
     /// <summary>
     /// Navigates back to the page that initiated the sign-in by honoring the
-    /// <c>referer</c> query parameter. Falls back to "/Account" when none is supplied.
+    /// <c>referer</c> query parameter. Falls back to "/account" when none is supplied.
     /// </summary>
     private async Task NavigateToRefererAsync()
     {
@@ -841,22 +841,8 @@ public partial class LoginComponent : IDisposable
 
     private async Task CustomSignInChallengeAsync(CloudUser user)
     {
-        if (IsQrCodeRequest)
-        {
-            try
-            {
-                await cloudLogin.CreateLoginRequest(user.Id, RequestId);
-                navigationManager.NavigateTo($"/Request/{RequestId}", true);
-            }
-            catch
-            {
-                Auth.Errors.Add("Failed to complete the sign-in request for the other device.");
-                Auth.EndLoading();
-            }
-
-            return;
-        }
-
+        // A QR request signs this person in like any other and comes back to /qr/{id} (the referer), where they compare the
+        // code and approve: signing in here never signs the other screen in by itself.
         InputValue = user.PrimaryEmailAddress?.Input ?? user.PrimaryPhoneNumber?.Input ?? user.Username ?? InputValue;
         navigationManager.NavigateTo(BuildCustomLoginUrl(user), true);
     }
@@ -867,7 +853,7 @@ public partial class LoginComponent : IDisposable
         bool sameSite = !Uri.TryCreate(referer, UriKind.Absolute, out _) ||
                         CloudLoginShared.IsSameOrigin(referer, cloudLogin.LoginUrl);
 
-        return $"{cloudLogin.LoginUrl.TrimEnd('/')}/CloudLogin/Login/CustomLogin"
+        return $"{cloudLogin.LoginUrl.TrimEnd('/')}/api/sign-in/providers/CustomLogin"
              + $"?userId={Uri.EscapeDataString(user.Id.ToString())}"
              + $"&keepMeSignedIn={KeepMeSignedIn.ToString().ToLowerInvariant()}"
              + $"&referer={Uri.EscapeDataString(referer)}"
@@ -888,7 +874,7 @@ public partial class LoginComponent : IDisposable
 
         Guid requestId = Guid.NewGuid();
         QrCodeRequestId = requestId;
-        string requestUrl = $"{cloudLogin.LoginUrl.TrimEnd('/')}/Request/{requestId}";
+        string requestUrl = $"{cloudLogin.LoginUrl.TrimEnd('/')}/qr/{requestId}";
 
         try
         {

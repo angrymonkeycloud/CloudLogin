@@ -110,7 +110,7 @@ public partial class CloudLoginServer
         if (transaction is not null)
             return await CompleteTransactionAsync(userId, transaction, keepSignedIn);
 
-        string target = string.IsNullOrWhiteSpace(referer) || referer == "/" ? "/Account" : referer;
+        string target = string.IsNullOrWhiteSpace(referer) || referer == "/" ? "/account" : referer;
         bool isExternal = !IsRelativePath(target) &&
                           Uri.TryCreate(target, UriKind.Absolute, out _) &&
                           !CloudLoginShared.IsSameOrigin(target, LoginUrl);

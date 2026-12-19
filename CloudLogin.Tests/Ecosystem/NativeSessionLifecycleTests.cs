@@ -53,7 +53,7 @@ public class NativeSessionLifecycleTests
         public async Task<bool> IsSignedInAsync(TestBrowser? browser = null) => (await EcosystemFlow.MeAsync(browser ?? AppHttp, backend)).Authenticated;
 
         public async Task<bool> AuthorityStillSignedInAsync() =>
-            (await SystemBrowser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Login/Complete?referer=/Account", initiatorHost: "login.test")).Status != HttpStatusCode.Unauthorized;
+            (await SystemBrowser.NavigateAsync($"{AuthorityHost.Origin}/api/sign-in/complete?referer=/account", initiatorHost: "login.test")).Status != HttpStatusCode.Unauthorized;
     }
 
     private static async Task<(AuthEcosystem Ecosystem, ConsumerHost Backend, SignedInApp App)> StartAsync(TimeSpan? accessTokenLifetime = null, int instances = 1)

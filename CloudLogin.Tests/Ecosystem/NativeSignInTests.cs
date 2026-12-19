@@ -266,7 +266,7 @@ public class NativeSignInTests
         Assert.Equal("logout", query["operation"]);
         Assert.Equal(app.State, query["state"]);
         Assert.Null(query["error"]);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await app.SystemBrowser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Login/Complete?referer=/Account", initiatorHost: "login.test")).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.SystemBrowser.NavigateAsync($"{AuthorityHost.Origin}/api/sign-in/complete?referer=/account", initiatorHost: "login.test")).Status);
         Assert.False(await app.IsSignedInAsync());
     }
 
@@ -281,7 +281,7 @@ public class NativeSignInTests
         BrowserResponse forced = await app.SystemBrowser.NavigateAsync($"{backend.Origin}/auth/native/logout?redirect_uri={Uri.EscapeDataString(app.Callback)}&state={Uri.EscapeDataString(app.State)}", initiatorHost: "attacker.example");
 
         Assert.Equal(HttpStatusCode.Forbidden, forced.Status);
-        Assert.Equal(HttpStatusCode.OK, (await app.SystemBrowser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Login/Complete?referer=/Account", initiatorHost: "login.test")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await app.SystemBrowser.NavigateAsync($"{AuthorityHost.Origin}/api/sign-in/complete?referer=/account", initiatorHost: "login.test")).Status);
         Assert.True(await app.IsSignedInAsync());
     }
 

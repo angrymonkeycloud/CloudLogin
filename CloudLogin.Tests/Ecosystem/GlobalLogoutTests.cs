@@ -132,7 +132,7 @@ public class GlobalLogoutTests
     private static async Task<bool> SignedInAsync(TestBrowser browser, ConsumerHost app) => (await EcosystemFlow.MeAsync(browser, app)).Authenticated;
 
     private static async Task<bool> AuthoritySignedInAsync(TestBrowser browser) =>
-        (await browser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Login/Complete?referer=/Account", initiatorHost: "login.test")).Status == HttpStatusCode.OK;
+        (await browser.NavigateAsync($"{AuthorityHost.Origin}/api/sign-in/complete?referer=/account", initiatorHost: "login.test")).Status == HttpStatusCode.OK;
 
     private static AdminSessionService AdminSessions(AuthEcosystem ecosystem) => new(
         ecosystem.Authority.Sessions,

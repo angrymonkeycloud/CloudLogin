@@ -17,8 +17,14 @@ public sealed record V3DeviceAuthorizationResponse
     [JsonPropertyName("verification_uri")]
     public required string VerificationUri { get; init; }
 
+    /// <summary>
+    /// A link (or QR) that opens the approval page with the code already filled in. Sent only to clients the server lets
+    /// sign in this way, for consumer devices: the device must still show <see cref="UserCode"/>, and the person approves
+    /// after checking both screens show the same code. Null for every other client, whose person types the code.
+    /// </summary>
     [JsonPropertyName("verification_uri_complete")]
-    public required string VerificationUriComplete { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? VerificationUriComplete { get; init; }
 
     [JsonPropertyName("expires_in")]
     public required int ExpiresIn { get; init; }

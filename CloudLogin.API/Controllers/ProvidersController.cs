@@ -4,7 +4,7 @@ using AngryMonkey.CloudLogin.Interfaces;
 
 namespace AngryMonkey.CloudLogin.API.Controllers;
 
-[Route("api/Providers")]
+[Route("api/providers")]
 [ApiController]
 public class ProvidersController(CloudLoginWebConfiguration configuration, ICloudLogin server) : CloudLoginBaseController(configuration, server)
 {

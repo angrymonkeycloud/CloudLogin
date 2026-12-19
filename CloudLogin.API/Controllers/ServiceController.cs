@@ -36,6 +36,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
     private static readonly JsonSerializerOptions AddressOptions = new() { PropertyNameCaseInsensitive = true };
 
     [HttpGet("Workspaces")]
+    [HttpGet("/api/service/workspaces")]
     public async Task<ActionResult<List<CloudWorkspace>>> GetAllWorkspaces()
     {
         try
@@ -49,6 +50,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpGet("Workspaces/{workspaceId:guid}")]
+    [HttpGet("/api/service/workspaces/{workspaceId:guid}")]
     public async Task<ActionResult<CloudWorkspace>> GetWorkspace(Guid workspaceId)
     {
         try
@@ -67,6 +69,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpGet("Workspaces/{workspaceId:guid}/Members")]
+    [HttpGet("/api/service/workspaces/{workspaceId:guid}/members")]
     public async Task<ActionResult<List<CloudWorkspaceMember>>> GetWorkspaceMembers(Guid workspaceId)
     {
         try
@@ -85,6 +88,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
     /// ownership (403 otherwise), only to an active member, within the new owner's allowance (409 otherwise).
     /// </summary>
     [HttpPost("Workspaces/{workspaceId:guid}/Owners")]
+    [HttpPost("/api/service/workspaces/{workspaceId:guid}/owners")]
     public async Task<ActionResult<CloudWorkspaceMember>> AddWorkspaceOwner(Guid workspaceId, [FromBody] CloudLoginServiceWorkspaceOwnerRequest request)
     {
         if (request.UserId == Guid.Empty || request.CallerUserId == Guid.Empty)
@@ -98,6 +102,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
     /// member stays with the Admin role. 409 while it would leave no other active owner.
     /// </summary>
     [HttpDelete("Workspaces/{workspaceId:guid}/Owners/{userId:guid}")]
+    [HttpDelete("/api/service/workspaces/{workspaceId:guid}/owners/{userId:guid}")]
     public async Task<ActionResult<CloudWorkspaceMember>> RemoveWorkspaceOwner(Guid workspaceId, Guid userId, [FromQuery] Guid callerUserId)
     {
         if (callerUserId == Guid.Empty)
@@ -112,6 +117,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
     /// staying archived for <see cref="CloudWorkspaceArchivePolicy.YearsBeforeDeletion"/> years.
     /// </summary>
     [HttpGet("Workspaces/{workspaceId:guid}/DeletionReport")]
+    [HttpGet("/api/service/workspaces/{workspaceId:guid}/deletion-report")]
     public async Task<ActionResult<CloudWorkspaceDeletionReport>> GetWorkspaceDeletionReport(Guid workspaceId)
     {
         try
@@ -155,6 +161,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpGet("Users")]
+    [HttpGet("/api/service/users")]
     public async Task<ActionResult<List<CloudUser>>> GetAllUsers()
     {
         try
@@ -168,6 +175,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpGet("Users/{userId:guid}")]
+    [HttpGet("/api/service/users/{userId:guid}")]
     public async Task<ActionResult<CloudUser>> GetUser(Guid userId)
     {
         try
@@ -193,6 +201,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
     /// backend that has its own, separate notion of "admin" and wants the full profile back.
     /// </summary>
     [HttpGet("Users/ByDisplayName")]
+    [HttpGet("/api/service/users/by-display-name")]
     public async Task<ActionResult<List<CloudUser>>> GetUsersByDisplayName(string displayName)
     {
         try
@@ -206,6 +215,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpGet("Users/ByEmail")]
+    [HttpGet("/api/service/users/by-email")]
     public async Task<ActionResult<CloudUser>> GetUserByEmail(string email)
     {
         try
@@ -229,6 +239,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
     /// Ownership is not a profile field and stays where it is.
     /// </summary>
     [HttpPut("Workspaces/{workspaceId:guid}")]
+    [HttpPut("/api/service/workspaces/{workspaceId:guid}")]
     public async Task<ActionResult<CloudWorkspace>> UpdateWorkspace(Guid workspaceId, [FromBody] Dictionary<string, JsonElement> values)
     {
         try
@@ -256,6 +267,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
     /// profile fields <see cref="UpdateWorkspace"/> accepts may come along in the same request.
     /// </summary>
     [HttpPost("Workspaces")]
+    [HttpPost("/api/service/workspaces")]
     public async Task<ActionResult<CloudWorkspace>> CreateWorkspace([FromBody] Dictionary<string, JsonElement> values)
     {
         try
@@ -308,6 +320,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
     /// field sync.
     /// </summary>
     [HttpPut("Users/{userId:guid}")]
+    [HttpPut("/api/service/users/{userId:guid}")]
     public async Task<ActionResult<CloudUser>> UpdateUser(Guid userId, [FromBody] Dictionary<string, JsonElement> values)
     {
         try
@@ -339,6 +352,7 @@ public class ServiceController(CloudLoginWebConfiguration configuration, ICloudL
     /// identifier, exactly like anyone who registers themselves.
     /// </summary>
     [HttpPost("Users")]
+    [HttpPost("/api/service/users")]
     public async Task<ActionResult<CloudUser>> CreateUser([FromBody] Dictionary<string, JsonElement> values)
     {
         try

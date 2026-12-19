@@ -393,7 +393,7 @@
 @code {
     [Parameter] public required CloudUserModel CurrentUser { get; set; }
     [Parameter] public bool DevicesOnly { get; set; }
-    [Parameter] public string DevicesUrl { get; set; } = "/Account/Devices";
+    [Parameter] public string DevicesUrl { get; set; } = "/account/devices";
     private bool _showAllHistory;
 
     [CascadingParameter] private AccountErrorCenter? ErrorCenter { get; set; }
@@ -767,7 +767,7 @@
     /// one. Nothing on the page can work any more, so it clears the stale cookie and returns to
     /// sign-in instead of showing an error over a dead session.
     /// </summary>
-    private void SessionEnded() => navigationManager.NavigateTo("/CloudLogin/Logout", forceLoad: true);
+    private void SessionEnded() => navigationManager.NavigateTo("/logout", forceLoad: true);
 
     private void SetMessage(string message, bool success)
     {

@@ -12,6 +12,7 @@ namespace AngryMonkey.CloudLogin.API.Controllers;
 public class UserController(CloudLoginWebConfiguration configuration, ICloudLogin server) : CloudLoginBaseController(configuration, server)
 {
     [HttpPost("SendWhatsAppCode")]
+    [HttpPost("/api/codes/whatsapp")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<ActionResult> SendWhatsAppCode(string receiver, string code)
     {
@@ -31,6 +32,7 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpPost("SendEmailCode")]
+    [HttpPost("/api/codes/email")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<IActionResult> SendEmailCode(string receiver, string code)
     {
@@ -50,6 +52,7 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpPost("Update")]
+    [HttpPut("/api/users")]
     [Authorize]
     public async Task<ActionResult> Update([FromBody] CloudUser user)
     {
@@ -83,6 +86,7 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpPost("Create")]
+    [HttpPost("/api/users")]
     [Authorize]
     public async Task<ActionResult> Create([FromBody] CloudUser user)
     {
@@ -102,8 +106,9 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpPost("AddUserInput")]
+    [HttpPost("/api/users/{userId:guid}/inputs")]
     [Authorize]
-    public async Task<ActionResult> AddInput(Guid userId, [FromBody] CloudLoginInput Input)
+    public async Task<ActionResult> AddInput([FromRouteOrQuery] Guid userId, [FromBody] CloudLoginInput Input)
     {
         try
         {
@@ -123,8 +128,9 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpPost("UploadProfilePicture")]
+    [HttpPost("/api/users/{userId:guid}/picture")]
     [Authorize]
-    public async Task<ActionResult<string>> UploadProfilePicture(Guid userId, [FromQuery] string contentType)
+    public async Task<ActionResult<string>> UploadProfilePicture([FromRouteOrQuery] Guid userId, [FromQuery] string contentType)
     {
         try
         {
@@ -158,8 +164,9 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpDelete("Delete")]
+    [HttpDelete("/api/users/{userId:guid}")]
     [Authorize]
-    public async Task<ActionResult> Delete(Guid userId)
+    public async Task<ActionResult> Delete([FromRouteOrQuery] Guid userId)
     {
         try
         {
@@ -176,6 +183,7 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpGet("All")]
+    [ReplacedBy("api/users")]
     [Authorize]
     public async Task<ActionResult<List<CloudUser>>> All()
     {
@@ -195,6 +203,7 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpGet("GetAllUsers")]
+    [HttpGet("/api/users")]
     [Authorize]
     public async Task<ActionResult<List<CloudUser>>> GetAllUsers()
     {
@@ -217,6 +226,7 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpGet("GetTestUsers")]
+    [HttpGet("/api/users/test")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<ActionResult<List<CloudUser>>> GetTestUsers()
     {
@@ -234,8 +244,9 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpGet("GetUserById")]
+    [HttpGet("/api/users/{id:guid}")]
     [Authorize]
-    public async Task<ActionResult<CloudUser?>> GetUserById(Guid id)
+    public async Task<ActionResult<CloudUser?>> GetUserById([FromRouteOrQuery] Guid id)
     {
         try
         {
@@ -258,6 +269,7 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
         }
     }
     [HttpGet("GetUsersByDisplayName")]
+    [HttpGet("/api/users/search")]
     [Authorize]
     public async Task<ActionResult<List<CloudUser>>> GetUsersByDisplayName(string displayname)
     {
@@ -275,6 +287,7 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
         }
     }
     [HttpGet("GetUserByDisplayName")]
+    [HttpGet("/api/users/by-display-name")]
     [Authorize]
     public async Task<ActionResult<CloudUser?>> GetUserByDisplayName(string displayname)
     {
@@ -296,6 +309,7 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
         }
     }
     [HttpGet("GetUserByInput")]
+    [HttpGet("/api/users/by-input")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<ActionResult<CloudUser>> GetUserByInput(string input)
     {
@@ -312,6 +326,7 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
         }
     }
     [HttpGet("GetUserByEmailAdress")]
+    [HttpGet("/api/users/by-email")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<ActionResult<CloudUser>> GetUserByEmailAdress(string email)
     {
@@ -331,6 +346,7 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
         }
     }
     [HttpGet("GetUserByPhoneNumber")]
+    [HttpGet("/api/users/by-phone")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<ActionResult<CloudUser>> GetUsersByPhoneNumber(string number)
     {
@@ -350,6 +366,7 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
         }
     }
     [HttpGet("CurrentUser")]
+    [HttpGet("/api/users/me")]
     [Authorize]
     public async Task<ActionResult<CloudUser?>> CurrentUser()
     {
@@ -370,6 +387,7 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpGet("IsAuthenticated")]
+    [HttpGet("/api/session/signed-in")]
     public async Task<ActionResult<bool>> IsAuthenticated()
     {
         try
@@ -385,6 +403,7 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpGet("GetUserCount")]
+    [HttpGet("/api/users/count")]
     [Authorize]
     public async Task<ActionResult<int>> GetUserCount()
     {
@@ -404,8 +423,9 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     // ── Admin endpoints ───────────────────────────────────────────────
 
     [HttpPost("Admin/SetLocked")]
+    [HttpPost("/api/admin/users/{userId:guid}/locked")]
     [Authorize]
-    public async Task<ActionResult> AdminSetLocked(Guid userId, bool locked)
+    public async Task<ActionResult> AdminSetLocked([FromRouteOrQuery] Guid userId, bool locked)
     {
         try
         {
@@ -423,8 +443,9 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpPost("Admin/ResetPassword")]
+    [HttpPost("/api/admin/users/{userId:guid}/password")]
     [Authorize]
-    public async Task<ActionResult> AdminResetPassword(Guid userId, [FromBody] string newPassword)
+    public async Task<ActionResult> AdminResetPassword([FromRouteOrQuery] Guid userId, [FromBody] string newPassword)
     {
         try
         {
@@ -446,8 +467,9 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpPost("Admin/SetGlobalAdmin")]
+    [HttpPost("/api/admin/users/{userId:guid}/global-admin")]
     [Authorize]
-    public async Task<ActionResult> AdminSetGlobalAdmin(Guid userId, bool isAdmin)
+    public async Task<ActionResult> AdminSetGlobalAdmin([FromRouteOrQuery] Guid userId, bool isAdmin)
     {
         try
         {
@@ -465,8 +487,9 @@ public class UserController(CloudLoginWebConfiguration configuration, ICloudLogi
     }
 
     [HttpDelete("Admin/DeleteUser")]
+    [HttpDelete("/api/admin/users/{userId:guid}")]
     [Authorize]
-    public async Task<ActionResult> AdminDeleteUser(Guid userId)
+    public async Task<ActionResult> AdminDeleteUser([FromRouteOrQuery] Guid userId)
     {
         try
         {

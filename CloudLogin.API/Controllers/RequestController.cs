@@ -10,8 +10,9 @@ namespace AngryMonkey.CloudLogin.API.Controllers;
 public class RequestController(CloudLoginWebConfiguration configuration, ICloudLogin server) : CloudLoginBaseController(configuration, server)
 {
     [HttpPost("CreateRequest")]
+    [HttpPost("/api/qr-sign-in/{requestId:guid}/approve")]
     [Authorize]
-    public async Task<IActionResult> CreateRequest(Guid userId, Guid? requestId = null)
+    public async Task<IActionResult> CreateRequest(Guid userId, [FromRouteOrQuery] Guid? requestId = null)
     {
         try
         {
@@ -33,8 +34,9 @@ public class RequestController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpGet("GetUserByRequestId")]
+    [HttpGet("/api/qr-sign-in/{requestId:guid}")]
     [Authorize(AuthenticationSchemes = ServiceKeyAuthenticationDefaults.AuthenticationScheme)]
-    public async Task<IActionResult> GetUserByRequestId(Guid requestId)
+    public async Task<IActionResult> GetUserByRequestId([FromRouteOrQuery] Guid requestId)
     {
         try
         {

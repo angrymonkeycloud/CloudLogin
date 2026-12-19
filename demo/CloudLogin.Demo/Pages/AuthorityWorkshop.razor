@@ -20,5 +20,5 @@
         new("workspaces", "Workspaces and invitations", "Standalone authority", "Inspect seeded businesses, members, roles, and invitations.", DemoCodeSamples.Workspaces, ["Inspect the seeded workspace registry.", "Copy the public registry API example from Code.", "Use the full workshop to create and edit local workspaces interactively."]),
         new("inbox", "Verification inbox", "Standalone authority", "Inspect verification messages captured by the authority.", DemoCodeSamples.Registration, ["Request an email code through Authentication.", "Read the corresponding code from this local inbox.", "The inbox is a Development-only facility."])
     ];
-    private static string Route(string id) => id switch { "account" => "/Account", "workspaces" => "/demo-live/workspaces", "inbox" => "/demo/inbox.html", _ => "/" };
+    private static string Route(string id) => id switch { "account" => "/account", "workspaces" => "/demo-live/workspaces", "inbox" => "/demo/inbox.html", _ => "/" };
 }

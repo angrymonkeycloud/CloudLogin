@@ -19,7 +19,10 @@ public sealed record DeviceAuthorizationStart
     public required string DeviceCode { get; init; }
     public required string UserCode { get; init; }
     public required string VerificationUri { get; init; }
-    public required string VerificationUriComplete { get; init; }
+
+    /// <summary>The approval link with the code in it, for a client in <see cref="DeviceAuthorizationConfiguration.LinkClients"/>; otherwise null.</summary>
+    public string? VerificationUriComplete { get; init; }
+
     public required int ExpiresInSeconds { get; init; }
     public required int IntervalSeconds { get; init; }
 }
@@ -45,11 +48,14 @@ public sealed record DeviceApprovalView
 /// provider: the mobile approval page authenticates the person with the sign-in profile's
 /// configured methods; this service only brokers the request between the two devices.
 /// <para>
-/// Only hashes of <c>device_code</c> and <c>user_code</c> are persisted. The QR code encodes
-/// the verification URL alone; the user code is displayed beside it so the person can confirm
-/// they are approving the request they are looking at (phishing resistance). Every state
-/// transition is an ETag-conditional replace, so approval and consumption each happen exactly
-/// once.
+/// Only hashes of <c>device_code</c> and <c>user_code</c> are persisted. By default the QR code encodes
+/// the verification URL alone and the person types the user code shown beside it, so they only
+/// approve a request they are looking at (phishing resistance). A client in
+/// <see cref="DeviceAuthorizationConfiguration.LinkClients"/> also gets <c>verification_uri_complete</c>, a link
+/// with the code in it: one tap opens the approval, and the person approves after checking the code matches the
+/// device's screen. That is easier and weaker, since anybody can start a sign-in and send the link, so it is
+/// for consumer devices only. Every state transition is an ETag-conditional replace, so approval and
+/// consumption each happen exactly once.
 /// </para>
 /// </summary>
 public sealed class DeviceAuthorizationService(
@@ -108,13 +114,16 @@ public sealed class DeviceAuthorizationService(
         await _repository.CreateAsync(request, cancellationToken);
 
         string verificationUri = $"{baseUrl.TrimEnd('/')}{settings.VerificationPath}";
+        string formattedUserCode = FormatUserCode(userCode);
 
         return new DeviceAuthorizationStart
         {
             DeviceCode = deviceCode,
-            UserCode = FormatUserCode(userCode),
+            UserCode = formattedUserCode,
             VerificationUri = verificationUri,
-            VerificationUriComplete = $"{verificationUri}?user_code={userCode}",
+            VerificationUriComplete = AllowsLink(clientId)
+                ? $"{verificationUri}?user_code={Uri.EscapeDataString(formattedUserCode)}"
+                : null,
             ExpiresInSeconds = (int)settings.CodeLifetime.TotalSeconds,
             IntervalSeconds = settings.PollIntervalSeconds
         };
@@ -220,12 +229,16 @@ public sealed class DeviceAuthorizationService(
         return new DevicePollResult { Outcome = DevicePollOutcomes.AuthorizationPending };
     }
 
-    /// <summary>The approval page resolves a user code to the request the person is confirming.</summary>
-    public async Task<DeviceApprovalView?> GetPendingByUserCodeAsync(string userCode, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// The approval page resolves a user code to the request the person is confirming.
+    /// <paramref name="fromLink"/> says the code came in the page's link rather than typed by the person: it then
+    /// resolves only for a client allowed to sign in from a link, so a typed-code client's code sent in a link opens nothing.
+    /// </summary>
+    public async Task<DeviceApprovalView?> GetPendingByUserCodeAsync(string userCode, bool fromLink = false, CancellationToken cancellationToken = default)
     {
         LoginRequestDocument? request = await FindPendingAsync(userCode, cancellationToken);
 
-        if (request is null)
+        if (request is null || fromLink && !AllowsLink(request.ClientId))
             return null;
 
         return new DeviceApprovalView
@@ -313,6 +326,9 @@ public sealed class DeviceAuthorizationService(
 
         return request;
     }
+
+    private bool AllowsLink(string? clientId) =>
+        clientId is not null && _configuration.DeviceAuthorization.LinkClients.Contains(clientId);
 
     private static string MintUserCode(int length)
     {

@@ -11,6 +11,7 @@ namespace AngryMonkey.CloudLogin.API.Controllers;
 public class AccountController(CloudLoginWebConfiguration configuration, ICloudLogin server) : CloudLoginBaseController(configuration, server)
 {
     [HttpGet("Workspaces")]
+    [HttpGet("/api/workspaces")]
     [Authorize]
     public async Task<ActionResult<List<CloudWorkspace>>> Workspaces()
     {
@@ -28,6 +29,7 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpGet("Workspaces/Quota")]
+    [HttpGet("/api/workspaces/quota")]
     [Authorize]
     public async Task<ActionResult<CloudWorkspaceQuota>> CloudWorkspaceQuota()
     {
@@ -45,6 +47,7 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpGet("Workspaces/Memberships")]
+    [HttpGet("/api/workspaces/memberships")]
     [Authorize]
     public async Task<ActionResult<List<CloudWorkspaceMember>>> CloudWorkspaceMemberships()
     {
@@ -62,6 +65,7 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpGet("Workspaces/{workspaceId:guid}/Detail")]
+    [HttpGet("/api/workspaces/{workspaceId:guid}")]
     [Authorize]
     public async Task<ActionResult<CloudWorkspaceDetail>> CloudWorkspaceDetail(Guid workspaceId)
     {
@@ -86,6 +90,7 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpPost("Workspaces")]
+    [HttpPost("/api/workspaces")]
     [Authorize]
     public async Task<ActionResult<CloudWorkspace>> CreateWorkspace([FromBody] CloudLoginCreateWorkspaceRequest request)
     {
@@ -114,6 +119,7 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpPost("Workspaces/{workspaceId:guid}/Invite")]
+    [HttpPost("/api/workspaces/{workspaceId:guid}/invitations")]
     [Authorize]
     public async Task<ActionResult<CloudWorkspaceInvitation>> InviteToWorkspace(Guid workspaceId, [FromBody] CloudLoginInviteToWorkspaceRequest request)
     {
@@ -146,6 +152,7 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpPut("Workspaces/{workspaceId:guid}")]
+    [HttpPut("/api/workspaces/{workspaceId:guid}")]
     [Authorize]
     public async Task<ActionResult<CloudWorkspace>> UpdateWorkspace(Guid workspaceId, [FromBody] CloudWorkspace workspace)
     {
@@ -174,6 +181,7 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpDelete("Workspaces/{workspaceId:guid}")]
+    [HttpDelete("/api/workspaces/{workspaceId:guid}")]
     [Authorize]
     public async Task<IActionResult> DeleteWorkspace(Guid workspaceId)
     {
@@ -210,6 +218,7 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
 
     /// <summary>Archives a workspace the signed-in user owns. Workspaces are archived rather than deleted.</summary>
     [HttpPost("Workspaces/{workspaceId:guid}/Archive")]
+    [HttpPost("/api/workspaces/{workspaceId:guid}/archive")]
     [Authorize]
     public async Task<ActionResult<CloudWorkspace>> ArchiveWorkspace(Guid workspaceId)
     {
@@ -221,6 +230,7 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
 
     /// <summary>Restores an archived workspace the signed-in user owns.</summary>
     [HttpPost("Workspaces/{workspaceId:guid}/Unarchive")]
+    [HttpPost("/api/workspaces/{workspaceId:guid}/unarchive")]
     [Authorize]
     public async Task<ActionResult<CloudWorkspace>> UnarchiveWorkspace(Guid workspaceId)
     {
@@ -232,6 +242,7 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
 
     /// <summary>Makes an active member an owner. The signed-in user must be an active owner.</summary>
     [HttpPost("Workspaces/{workspaceId:guid}/Owners")]
+    [HttpPost("/api/workspaces/{workspaceId:guid}/owners")]
     [Authorize]
     public async Task<ActionResult<CloudWorkspaceMember>> AddWorkspaceOwner(Guid workspaceId, [FromBody] CloudLoginWorkspaceOwnerRequest request)
     {
@@ -243,6 +254,7 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
 
     /// <summary>Takes ownership away from an owner, who stays a member with the Admin role.</summary>
     [HttpDelete("Workspaces/{workspaceId:guid}/Owners/{userId:guid}")]
+    [HttpDelete("/api/workspaces/{workspaceId:guid}/owners/{userId:guid}")]
     [Authorize]
     public async Task<ActionResult<CloudWorkspaceMember>> RemoveWorkspaceOwner(Guid workspaceId, Guid userId)
     {
@@ -253,6 +265,7 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpDelete("Workspaces/{workspaceId:guid}/Members/{userId:guid}")]
+    [HttpDelete("/api/workspaces/{workspaceId:guid}/members/{userId:guid}")]
     [Authorize]
     public async Task<ActionResult> RemoveWorkspaceMember(Guid workspaceId, Guid userId)
     {
@@ -267,6 +280,7 @@ public class AccountController(CloudLoginWebConfiguration configuration, ICloudL
     }
 
     [HttpPost("Workspaces/{workspaceId:guid}/Leave")]
+    [HttpPost("/api/workspaces/{workspaceId:guid}/leave")]
     [Authorize]
     public async Task<ActionResult> LeaveWorkspace(Guid workspaceId)
     {

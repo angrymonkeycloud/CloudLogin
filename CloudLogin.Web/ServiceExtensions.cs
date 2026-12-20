@@ -218,6 +218,10 @@ public class CloudLoginWeb
         }
 
         app.UseHttpsRedirection();
+
+        // A login site is only reached on the way to signing in: search engines are kept out of all of it.
+        app.UseCloudLoginNoIndex();
+
         app.MapStaticAssets();
         app.UseRouting();
         app.UseCloudLoginSecurity();

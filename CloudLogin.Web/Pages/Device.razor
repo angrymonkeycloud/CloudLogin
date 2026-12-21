@@ -1,0 +1,34 @@
+@page "/device"
+
+@using AngryMonkey.CloudLogin.Interfaces
+@using AngryMonkey.CloudLogin.Server
+@using AngryMonkey.CloudBlazor.Web
+
+@inject ICloudLogin cloudLogin
+@inject CloudLoginWebConfiguration configuration
+@inject NavigationManager navigationManager
+
+@* Device sign-in's verification page (RFC 8628). The person signs in first, then types the code the device shows, or, for a
+   device allowed to sign in from a link, compares the code the link brought. Signing in comes back here, link included. *@
+
+<CloudHeadContent />
+
+@if (isAuthenticated)
+{
+    <DeviceApprovalComponent Logo="@configuration.Logo" />
+}
+else
+{
+    <LoginPageComponent Logo="@configuration.Logo" Referer="@here" />
+}
+
+@code {
+    private bool isAuthenticated;
+    private string here = "/device";
+
+    protected override async Task OnInitializedAsync()
+    {
+        here = "/" + navigationManager.ToBaseRelativePath(navigationManager.Uri);
+        isAuthenticated = await cloudLogin.IsAuthenticated();
+    }
+}

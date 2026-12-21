@@ -91,7 +91,7 @@ app.UseRouting();
 app.UseCloudLoginSecurity();
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path == "/" || context.Request.Path.StartsWithSegments("/Account") || context.Request.Path.StartsWithSegments("/demo-live") || context.Request.Path == "/demo/inbox.html")
+    if (context.Request.Path == "/" || context.Request.Path.StartsWithSegments("/account") || context.Request.Path.StartsWithSegments("/demo-live") || context.Request.Path == "/demo/inbox.html")
     {
         context.Response.Headers.XFrameOptions = "SAMEORIGIN";
         context.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'self'; object-src 'none'; base-uri 'self'";

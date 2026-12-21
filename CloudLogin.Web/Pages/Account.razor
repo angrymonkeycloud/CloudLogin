@@ -1,5 +1,5 @@
-@page "/Account"
-@page "/Account/{*Path}"
+@page "/account"
+@page "/account/{*Path}"
 @using AngryMonkey.CloudBlazor.Web
 @using AngryMonkey.CloudLogin.Server
 @inject CloudLoginWebConfiguration Configuration
@@ -17,7 +17,7 @@
 
 @code{
     /// <summary>
-    /// The tail of the URL after "/Account" (e.g. "Profile", "Workspace/{id}"). Unused
+    /// The tail of the URL after "/account" (e.g. "Profile", "Workspace/{id}"). Unused
     /// here on purpose: it exists only so this route matches every account sub-page and the
     /// server doesn't 404 before the interactive component boots. AccountComponent resolves
     /// the active tab itself, directly from the browser's current URL.

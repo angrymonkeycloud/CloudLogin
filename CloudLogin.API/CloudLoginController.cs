@@ -12,24 +12,28 @@ public class CloudLoginController(CloudLoginServer cloudLoginServer) : Controlle
     private readonly CloudLoginServer _cloudLoginServer = cloudLoginServer;
 
     [Route("Login")]
+    [Route("/api/sign-in")]
     public IActionResult Login(string? ReturnUrl)
     {
         return _cloudLoginServer.Login(Request, ReturnUrl);
     }
 
     [Route("LoginResult")]
+    [Route("/api/sign-in/request-result")]
     public async Task<IActionResult> LoginResult(Guid requestId, string? ReturnUrl, bool KeepMeSignedIn)
     {
         return await _cloudLoginServer.LoginResult(Request, Response, requestId, ReturnUrl, KeepMeSignedIn);
     }
 
     [Route("Logout")]
+    [Route("/api/sign-out")]
     public async Task<IActionResult> Logout()
     {
         return new RedirectResult(await _cloudLoginServer.Logout(Request, Response));
     }
 
     [HttpGet("CurrentUser")]
+    [ReplacedBy("api/users/me")]
     public async Task<ActionResult<CloudUser?>> CurrentUser()
     {
         CloudUser? user = await _cloudLoginServer.CurrentUser();
@@ -41,12 +45,14 @@ public class CloudLoginController(CloudLoginServer cloudLoginServer) : Controlle
     }
 
     [HttpGet("IsAuthenticated")]
+    [ReplacedBy("api/session/signed-in")]
     public async Task<ActionResult<bool>> IsAuthenticated()
     {
         return new OkObjectResult(await _cloudLoginServer.IsAuthenticated());
     }
 
     [HttpGet("AutomaticLogin")]
+    [HttpGet("/api/session/automatic-sign-in")]
     public ActionResult<bool> AutomaticLogin()
     {
         return _cloudLoginServer.AutomaticLogin(Request);

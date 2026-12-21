@@ -191,7 +191,6 @@ public class V3SerializationTests
             DeviceCode = "dc",
             UserCode = "ABCD-EFGH",
             VerificationUri = "https://login.example/device",
-            VerificationUriComplete = "https://login.example/device?user_code=ABCDEFGH",
             ExpiresIn = 600,
             Interval = 5
         };
@@ -201,7 +200,10 @@ public class V3SerializationTests
         Assert.Contains("\"device_code\"", json);
         Assert.Contains("\"user_code\"", json);
         Assert.Contains("\"verification_uri\"", json);
-        Assert.Contains("\"verification_uri_complete\"", json);
+        Assert.DoesNotContain("\"verification_uri_complete\"", json);
+
+        string linked = JsonSerializer.Serialize(response with { VerificationUriComplete = "https://login.example/device?user_code=ABCD-EFGH" });
+        Assert.Contains("\"verification_uri_complete\":\"https://login.example/device?user_code=ABCD-EFGH\"", linked);
         Assert.Contains("\"expires_in\"", json);
         Assert.Contains("\"interval\"", json);
     }

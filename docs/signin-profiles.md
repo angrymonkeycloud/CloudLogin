@@ -41,7 +41,7 @@ Startup validation rejects unnamed or duplicate profiles, a `DefaultProfile` tha
 - Known profile, but the requesting client has no allowance for it: the default.
 - The default profile itself needs no allowance.
 
-`GET /api/v3/signin-profile?profile=tv&client=https://tv.example` returns the resolved profile, the visible methods filtered against the deployment's configured providers, and a `BoundState` value.
+`GET /api/sign-in-profile?profile=tv&client=https://tv.example` returns the resolved profile, the visible methods filtered against the deployment's configured providers, and a `BoundState` value.
 
 ## Where the restriction is enforced
 

@@ -42,7 +42,7 @@ public class AccountRenderingTests
 
     [Theory]
     [InlineData(null, false)]
-    [InlineData("/api/v3/activity/preview/map", true)]
+    [InlineData("/api/activity/preview/map", true)]
     public async Task LocationAlwaysLinksToGoogle_OnlyConfiguredMapsShowPreview(string? preview, bool hasImage)
     {
         ServiceCollection services = new();

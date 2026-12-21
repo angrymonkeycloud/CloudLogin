@@ -15,7 +15,7 @@ public sealed class CloudLoginAdminException(HttpStatusCode status, string messa
 }
 
 /// <summary>
-/// Typed access to the CloudLogin admin API (<c>api/v3/admin</c>). It rides the signed-in browser's
+/// Typed access to the CloudLogin admin API (<c>api/admin</c>). It rides the signed-in browser's
 /// cookie, so it only works for someone signed in to the authority, and what it may do is decided
 /// there from the stored account, not here.
 /// </summary>
@@ -23,7 +23,7 @@ public sealed class CloudLoginAdminClient(HttpClient http)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private const string Root = "api/v3/admin";
+    private const string Root = "api/admin";
 
     // ── Overview ─────────────────────────────────────────────────────────────────────────────
 

@@ -120,7 +120,7 @@ public abstract class CloudLoginBaseService : ICloudLoginService
         try
         {
             using HttpClient http = new() { BaseAddress = new Uri(LoginBaseUrl) };
-            HttpResponseMessage resp = await http.GetAsync($"/CloudLogin/User/GetUserByEmailAddress?emailAddress={Uri.EscapeDataString(emailAddress)}");
+            HttpResponseMessage resp = await http.GetAsync($"/CloudLogin/User/GetUserByEmailAdress?email={Uri.EscapeDataString(emailAddress)}");
 
             if (!resp.IsSuccessStatusCode)
             {

@@ -289,7 +289,7 @@ public class PublicClientTests
 
         Assert.Equal("/signed-out", result.FinalUrl.AbsolutePath);
         Assert.Equal(app.InitiatorHost, result.FinalUrl.Host);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Login/Complete?referer=/Account", initiatorHost: "login.test")).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.NavigateAsync($"{AuthorityHost.Origin}/api/sign-in/complete?referer=/account", initiatorHost: "login.test")).Status);
     }
 
     [Fact]
@@ -338,8 +338,8 @@ public class PublicClientTests
         (PublicApp app, TestBrowser browser, _) = await SignedInAsync();
         await using AuthEcosystem owner_ = app.Ecosystem;
 
-        await browser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Logout", initiatorHost: "attacker.example");
+        await browser.NavigateAsync($"{AuthorityHost.Origin}/logout", initiatorHost: "attacker.example");
 
-        Assert.Equal(HttpStatusCode.OK, (await browser.NavigateAsync($"{AuthorityHost.Origin}/CloudLogin/Login/Complete?referer=/Account", initiatorHost: "login.test")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await browser.NavigateAsync($"{AuthorityHost.Origin}/api/sign-in/complete?referer=/account", initiatorHost: "login.test")).Status);
     }
 }

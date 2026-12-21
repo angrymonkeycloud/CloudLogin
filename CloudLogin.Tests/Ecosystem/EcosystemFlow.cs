@@ -21,7 +21,7 @@ internal static class EcosystemFlow
     public static async Task<BrowserResponse> SignInAtAuthorityAsync(TestBrowser browser, string reference, string email = AuthEcosystem.AuthorityEmail, string password = AuthEcosystem.Password)
     {
         BrowserResponse signedIn = await browser.NavigateAsync(
-            $"{AuthorityHost.Origin}/CloudLogin/Login/PasswordSignIn",
+            $"{AuthorityHost.Origin}/api/sign-in/password",
             HttpMethod.Post,
             new Dictionary<string, string> { ["email"] = email, ["password"] = password },
             initiatorHost: new Uri(AuthorityHost.Origin).Host);
@@ -35,7 +35,7 @@ internal static class EcosystemFlow
     public static async Task<BrowserResponse> CompleteAtAuthorityAsync(TestBrowser browser, string reference)
     {
         BrowserResponse complete = await browser.NavigateAsync(
-            $"{AuthorityHost.Origin}/CloudLogin/Login/Complete?referer={Uri.EscapeDataString(reference)}",
+            $"{AuthorityHost.Origin}/api/sign-in/complete?referer={Uri.EscapeDataString(reference)}",
             initiatorHost: new Uri(AuthorityHost.Origin).Host);
 
         Assert.Equal(HttpStatusCode.OK, complete.Status);
@@ -47,7 +47,7 @@ internal static class EcosystemFlow
     public static async Task SignInAtAuthorityOnlyAsync(TestBrowser browser, string email = AuthEcosystem.AuthorityEmail, string password = AuthEcosystem.Password)
     {
         BrowserResponse signedIn = await browser.NavigateAsync(
-            $"{AuthorityHost.Origin}/CloudLogin/Login/PasswordSignIn",
+            $"{AuthorityHost.Origin}/api/sign-in/password",
             HttpMethod.Post,
             new Dictionary<string, string> { ["email"] = email, ["password"] = password },
             initiatorHost: new Uri(AuthorityHost.Origin).Host);
@@ -59,7 +59,7 @@ internal static class EcosystemFlow
     public static async Task<string> CallbackUrlAsync(TestBrowser browser, string reference)
     {
         BrowserResponse complete = await browser.NavigateAsync(
-            $"{AuthorityHost.Origin}/CloudLogin/Login/Complete?referer={Uri.EscapeDataString(reference)}",
+            $"{AuthorityHost.Origin}/api/sign-in/complete?referer={Uri.EscapeDataString(reference)}",
             initiatorHost: new Uri(AuthorityHost.Origin).Host);
 
         Assert.Equal(HttpStatusCode.OK, complete.Status);

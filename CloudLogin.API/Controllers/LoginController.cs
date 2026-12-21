@@ -10,16 +10,19 @@ namespace AngryMonkey.CloudLogin.API.Controllers;
 public class LoginController(CloudLoginWebConfiguration configuration, CloudLoginServer server) : CloudLoginBaseController(configuration, server)
 {
     [HttpGet("Login/{identity}")]
+    [HttpGet("/api/sign-in/providers/{identity}")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<IActionResult> Login(string identity, bool keepMeSignedIn, bool sameSite, string primaryEmail = "", string? input = null, string? referer = null, bool isMobileApp = false)
         => await _server.Login(identity, keepMeSignedIn, sameSite, primaryEmail, input, referer, isMobileApp);
 
     [HttpPost("Login/TestSignIn")]
+    [HttpPost("/api/sign-in/test")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<IActionResult> TestSignIn([FromForm] Guid userId, [FromForm] bool keepMeSignedIn = false)
         => await _server.TestLogin(userId, keepMeSignedIn) ? Ok() : Unauthorized();
 
     [HttpGet("Login/Complete")]
+    [HttpGet("/api/sign-in/complete")]
     public async Task<IActionResult> CompleteLogin(string? referer = null, bool isMobileApp = false)
     {
         try
@@ -37,6 +40,7 @@ public class LoginController(CloudLoginWebConfiguration configuration, CloudLogi
     }
 
     [HttpPost("Login/PasswordSignIn")]
+    [HttpPost("/api/sign-in/password")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<IActionResult> PasswordSignIn([FromForm] string email, [FromForm] string password, [FromForm] bool keepMeSignedIn = false, [FromForm] string? referer = null)
     {
@@ -62,6 +66,7 @@ public class LoginController(CloudLoginWebConfiguration configuration, CloudLogi
     }
 
     [HttpPost("Login/PasswordRegistration")]
+    [HttpPost("/api/sign-up/password")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<IActionResult> PasswordRegistration(
         [FromForm] string input,
@@ -94,6 +99,7 @@ public class LoginController(CloudLoginWebConfiguration configuration, CloudLogi
     }
 
     [HttpPost("Login/CodeRegistration")]
+    [HttpPost("/api/sign-up/code")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<IActionResult> CodeRegistration([FromForm] string input, [FromForm] string inputFormat, [FromForm] string firstName, [FromForm] string lastName, [FromForm] string? verificationToken = null, [FromForm] bool keepMeSignedIn = false, [FromForm] string? referer = null)
     {
@@ -122,6 +128,7 @@ public class LoginController(CloudLoginWebConfiguration configuration, CloudLogi
     /// leaves the server - the caller receives only the handle it redeems against.
     /// </summary>
     [HttpPost("Login/Code/Send")]
+    [HttpPost("/api/sign-in/code/send")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<IActionResult> SendCode([FromForm] string address, [FromForm] string? purpose = null)
     {
@@ -144,6 +151,7 @@ public class LoginController(CloudLoginWebConfiguration configuration, CloudLogi
     /// here; the caller is told the outcome and nothing else.
     /// </summary>
     [HttpPost("Login/Code/Verify")]
+    [HttpPost("/api/sign-in/code/verify")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<IActionResult> VerifyCode([FromForm] string challengeId, [FromForm] string code, [FromForm] bool keepMeSignedIn = false)
     {
@@ -179,19 +187,23 @@ public class LoginController(CloudLoginWebConfiguration configuration, CloudLogi
         => await _server.LoginResult(keepMeSignedIn, sameSite, isMobileApp);
 
     [HttpGet("Update")]
+    [HttpGet("/api/sign-in/update")]
     public async Task<IActionResult> Update(string referer, string? userInfo, bool isMobileApp = false)
         => await _server.UpdateAuth(referer, userInfo, isMobileApp);
 
     [HttpGet("Logout")]
+    [HttpGet("/logout")]
     public async Task<IActionResult> Logout(string? referer, bool isMobileApp = false)
         => await _server.Logout(referer, isMobileApp);
 
     // URL generation endpoints
     [HttpGet("GetLoginUrl")]
+    [HttpGet("/api/sign-in/url")]
     public ActionResult<string> GetLoginUrl(string? referer = null, bool isMobileApp = false)
         => Ok(_server.GetLoginUrl(referer, isMobileApp));
 
     [HttpGet("GetProviderLoginUrl")]
+    [HttpGet("/api/sign-in/provider-url")]
     public ActionResult<string> GetProviderLoginUrl(string providerCode, string? referer = null, bool isMobileApp = false, bool keepMeSignedIn = false)
     {
         try
@@ -205,6 +217,7 @@ public class LoginController(CloudLoginWebConfiguration configuration, CloudLogi
     }
 
     [HttpGet("GetCustomLoginUrl")]
+    [HttpGet("/api/sign-in/custom-url")]
     public ActionResult<string> GetCustomLoginUrl(string? referer = null, bool isMobileApp = false, bool keepMeSignedIn = false, string? userHint = null)
         => Ok(_server.GetCustomLoginUrl(referer, isMobileApp, keepMeSignedIn, userHint));
 

@@ -123,7 +123,7 @@
     [Parameter] public string? AccountLabel { get; set; }
 
     /// <summary>The base path the account page is mounted at, e.g. "/Account". Every switch navigates relative to this.</summary>
-    [Parameter] public string BasePath { get; set; } = "/Account";
+    [Parameter] public string BasePath { get; set; } = "/account";
 
     /// <summary>Raised after a new workspace is created, so the caller's cached list can catch up (a hard navigation follows regardless).</summary>
     [Parameter] public EventCallback OnWorkspaceCreated { get; set; }
@@ -184,7 +184,7 @@
         if (workspaceId == CurrentWorkspaceId)
             return;
 
-        string url = workspaceId is Guid id ? $"{Base}/Workspace/{id}" : Base;
+        string url = workspaceId is Guid id ? $"{Base}/workspace/{id}" : Base;
         navigationManager.NavigateTo(url, forceLoad: true);
     }
 
@@ -221,7 +221,7 @@
 
             // Landing directly inside the new workspace mirrors just having created it —
             // the natural next step, not an extra click back through the switcher.
-            navigationManager.NavigateTo($"{Base}/Workspace/{created.Id}", forceLoad: true);
+            navigationManager.NavigateTo($"{Base}/workspace/{created.Id}", forceLoad: true);
         }
         catch (Exception exception)
         {

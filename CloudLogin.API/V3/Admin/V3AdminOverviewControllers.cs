@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace AngryMonkey.CloudLogin.API.V3.Admin;
 
 [Route("api/v3/admin")]
+[Route("api/admin")]
 public sealed class V3AdminController(CloudLoginWebConfiguration configuration, ICloudLogin server)
     : V3AdminControllerBase(configuration, server)
 {
@@ -79,6 +80,7 @@ public sealed class V3AdminController(CloudLoginWebConfiguration configuration, 
 }
 
 [Route("api/v3/admin/users")]
+[Route("api/admin/users")]
 public sealed class V3AdminUsersController(CloudLoginWebConfiguration configuration, ICloudLogin server)
     : V3AdminControllerBase(configuration, server)
 {
@@ -127,6 +129,7 @@ public sealed class V3AdminUsersController(CloudLoginWebConfiguration configurat
 }
 
 [Route("api/v3/admin/sessions")]
+[Route("api/admin/sessions")]
 public sealed class V3AdminSessionsController(CloudLoginWebConfiguration configuration, ICloudLogin server)
     : V3AdminControllerBase(configuration, server)
 {
@@ -144,6 +147,7 @@ public sealed class V3AdminSessionsController(CloudLoginWebConfiguration configu
 }
 
 [Route("api/v3/admin/administrators")]
+[Route("api/admin/administrators")]
 public sealed class V3AdministratorsController(CloudLoginWebConfiguration configuration, ICloudLogin server)
     : V3AdminControllerBase(configuration, server)
 {
@@ -160,6 +164,7 @@ public sealed class V3AdministratorsController(CloudLoginWebConfiguration config
 }
 
 [Route("api/v3/admin")]
+[Route("api/admin")]
 public sealed class V3AdminSecurityController(CloudLoginWebConfiguration configuration, ICloudLogin server)
     : V3AdminControllerBase(configuration, server)
 {

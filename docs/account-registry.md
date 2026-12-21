@@ -28,10 +28,10 @@ Signed-in account API (cookie or bearer, the caller is the signed-in user):
 
 | Method | Route | Body | Result |
 | --- | --- | --- | --- |
-| `POST` | `CloudLogin/Account/Workspaces/{id}/Owners` | `{ "UserId": "…" }` | `200` member, `403`, `404`, `409` with a `detail` the UI can show |
-| `DELETE` | `CloudLogin/Account/Workspaces/{id}/Owners/{userId}` | | `200` member (now Admin), `403`, `404`, `409` |
-| `DELETE` | `CloudLogin/Account/Workspaces/{id}/Members/{userId}` | | `204`, `403`, `404`, `409` |
-| `POST` | `CloudLogin/Account/Workspaces/{id}/Leave` | | `204`, `409` for the last active owner |
+| `POST` | `api/workspaces/{id}/owners` | `{ "UserId": "…" }` | `200` member, `403`, `404`, `409` with a `detail` the UI can show |
+| `DELETE` | `api/workspaces/{id}/owners/{userId}` | | `200` member (now Admin), `403`, `404`, `409` |
+| `DELETE` | `api/workspaces/{id}/members/{userId}` | | `204`, `403`, `404`, `409` |
+| `POST` | `api/workspaces/{id}/leave` | | `204`, `409` for the last active owner |
 
 `ICloudLogin` exposes the same as `AddWorkspaceOwner`, `RemoveWorkspaceOwner`, `RemoveWorkspaceMember`, and `LeaveWorkspace`; `CloudWorkspaceDetail.CurrentUserId` tells the account UI which row is the signed-in user's.
 
@@ -39,9 +39,9 @@ Service channel (ServiceKey), acting for the backend's own signed-in user, to wh
 
 | Method | Route | Body / query | Result |
 | --- | --- | --- | --- |
-| `POST` | `CloudLogin/Service/Workspaces/{id}/Owners` | `{ "UserId": "…", "CallerUserId": "…" }` | `200` member, `400`, `403`, `404`, `409` |
-| `DELETE` | `CloudLogin/Service/Workspaces/{id}/Owners/{userId}?callerUserId=…` | | `200` member (now Admin), `400`, `403`, `404`, `409` |
-| `GET` | `CloudLogin/Service/Workspaces/{id}/Members` | | members; `IsOwner` is true exactly for active owners |
+| `POST` | `api/service/workspaces/{id}/owners` | `{ "UserId": "…", "CallerUserId": "…" }` | `200` member, `400`, `403`, `404`, `409` |
+| `DELETE` | `api/service/workspaces/{id}/owners/{userId}?callerUserId=…` | | `200` member (now Admin), `400`, `403`, `404`, `409` |
+| `GET` | `api/service/workspaces/{id}/members` | | members; `IsOwner` is true exactly for active owners |
 
 The account page's members list offers "Make owner" and "Remove as owner" to owners, "Remove" to owners and admins, and "Leave" on the signed-in user's own row, each with a confirmation. An action the last-owner rule would refuse is shown disabled with the reason.
 
@@ -62,15 +62,15 @@ Workspaces are archived, not deleted. Something paid for ahead (a domain renewed
 - `ArchiveAsync(workspaceId, callerUserId)` and `UnarchiveAsync(workspaceId, callerUserId)`: active owners only. They set or clear `CloudWorkspace.ArchivedOn` and `ArchivedByUserId`, and publish `Workspace.Archived` / `Workspace.Unarchived` with `{ WorkspaceId, ArchivedOn, ChangedByUserId }`. Archiving an archived workspace changes nothing; restoring and archiving again restarts the wait.
 - An archived workspace stays readable, keeps its members, still appears in every list (the service channel included), and still counts against its owners' allowance. Applications decide how to show it.
 - `GetDeletionReportAsync` reports `Blockers` (`NotArchived`, `ArchivedTooRecently`), `Reasons` (for example "Archive the workspace first…" or "This workspace can be deleted after March 1, 2028…"), `ArchivedOn`, and `DeletableOn`.
-- `DeleteAsync` (and `DELETE CloudLogin/Account/Workspaces/{id}`, `DELETE api/v3/workspaces/{id}`) throws `CloudWorkspaceDeletionBlockedException` (HTTP 409 with the reason) until the report allows it; then it removes the workspace with its memberships and invitations and publishes `Workspace.Deleted`.
+- `DeleteAsync` (and `DELETE api/workspaces/{id}`) throws `CloudWorkspaceDeletionBlockedException` (HTTP 409 with the reason) until the report allows it; then it removes the workspace with its memberships and invitations and publishes `Workspace.Deleted`.
 
 Endpoints:
 
 | Method | Route | Result |
 | --- | --- | --- |
-| `POST` | `CloudLogin/Account/Workspaces/{id}/Archive` | `200` workspace, `403` unless an active owner |
-| `POST` | `CloudLogin/Account/Workspaces/{id}/Unarchive` | `200` workspace, `403` unless an active owner |
-| `GET` | `CloudLogin/Service/Workspaces`, `CloudLogin/Service/Workspaces/{id}` | workspaces including `archivedOn` and `archivedByUserId` (null while active) |
-| `GET` | `CloudLogin/Service/Workspaces/{id}/DeletionReport` | `blockers`, `reasons`, `archivedOn`, `deletableOn`, `canDelete`, `otherMemberCount` (every member here) |
+| `POST` | `api/workspaces/{id}/archive` | `200` workspace, `403` unless an active owner |
+| `POST` | `api/workspaces/{id}/unarchive` | `200` workspace, `403` unless an active owner |
+| `GET` | `api/service/workspaces`, `api/service/workspaces/{id}` | workspaces including `archivedOn` and `archivedByUserId` (null while active) |
+| `GET` | `api/service/workspaces/{id}/deletion-report` | `blockers`, `reasons`, `archivedOn`, `deletableOn`, `canDelete`, `otherMemberCount` (every member here) |
 
 The account page shows owners **Archive** on an active workspace, and **Restore** plus the date deletion opens on an archived one. **Delete** appears only once the workspace is eligible.

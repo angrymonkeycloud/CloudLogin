@@ -11,7 +11,7 @@ public class KeepSignedInTests
     private static async Task SignInAsync(TestBrowser browser, bool keep)
     {
         BrowserResponse signedIn = await browser.NavigateAsync(
-            $"{AuthorityHost.Origin}/CloudLogin/Login/PasswordSignIn",
+            $"{AuthorityHost.Origin}/api/sign-in/password",
             HttpMethod.Post,
             new Dictionary<string, string>
             {

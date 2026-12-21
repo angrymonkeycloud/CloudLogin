@@ -274,7 +274,7 @@ else
     /// URL this component builds or parses is relative to it, so a host mounting the page
     /// somewhere else only needs to pass that path here — nothing else changes.
     /// </summary>
-    [Parameter] public string BasePath { get; set; } = "/Account";
+    [Parameter] public string BasePath { get; set; } = "/account";
 
     private CloudUserModel? CurrentUser { get; set; }
     private bool navOpen = false;
@@ -297,7 +297,7 @@ else
             // signed out from elsewhere. Clearing it and returning to sign-in is the only honest
             // answer - rendering the shell over a dead session is what showed people a blank or
             // default-valued account page that only a manual sign-out could recover from.
-            navigationManager.NavigateTo("/CloudLogin/Logout", forceLoad: true);
+            navigationManager.NavigateTo("/logout", forceLoad: true);
             return;
         }
 
@@ -496,15 +496,15 @@ else
 
     private string BuildTabUrl(string tab, Guid? highlight = null)
     {
-        string path = tab.Equals("Overview", StringComparison.OrdinalIgnoreCase) ? NormalizedBasePath : $"{NormalizedBasePath}/{tab}";
+        string path = tab.Equals("Overview", StringComparison.OrdinalIgnoreCase) ? NormalizedBasePath : $"{NormalizedBasePath}/{tab.ToLowerInvariant()}";
         return highlight is Guid id ? $"{path}?highlight={id}" : path;
     }
 
     private string BuildWorkspaceUrl(Guid workspaceId, string tab, Guid? highlight = null)
     {
         string path = tab.Equals("Workspace", StringComparison.OrdinalIgnoreCase)
-            ? $"{NormalizedBasePath}/Workspace/{workspaceId}"
-            : $"{NormalizedBasePath}/Workspace/{workspaceId}/{tab}";
+            ? $"{NormalizedBasePath}/workspace/{workspaceId}"
+            : $"{NormalizedBasePath}/workspace/{workspaceId}/{tab.ToLowerInvariant()}";
         return highlight is Guid id ? $"{path}?highlight={id}" : path;
     }
 
@@ -622,7 +622,7 @@ else
 
     private void SignOut()
     {
-        navigationManager.NavigateTo("/CloudLogin/Logout", true);
+        navigationManager.NavigateTo("/logout", true);
     }
 
     private async Task DeleteAccount()
@@ -643,6 +643,6 @@ else
             throw;
         }
 
-        navigationManager.NavigateTo("/CloudLogin/Logout", true);
+        navigationManager.NavigateTo("/logout", true);
     }
 }

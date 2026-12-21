@@ -14,6 +14,7 @@ namespace AngryMonkey.CloudLogin.API.V3;
 /// among configured profiles — never enable providers or capabilities directly.
 /// </summary>
 [Route("api/v3/signin-profile")]
+[Route("api/sign-in-profile")]
 public sealed class V3SignInProfilesController(CloudLoginWebConfiguration configuration, ICloudLogin server)
     : V3ControllerBase(configuration, server)
 {

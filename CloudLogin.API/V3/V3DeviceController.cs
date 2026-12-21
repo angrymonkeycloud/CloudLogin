@@ -15,6 +15,7 @@ namespace AngryMonkey.CloudLogin.API.V3;
 /// that completes through the standard handoff — QR is transport, never an identity provider.
 /// </summary>
 [Route("api/v3/device")]
+[Route("api/device-sign-in")]
 public sealed class V3DeviceController(CloudLoginWebConfiguration configuration, ICloudLogin server)
     : V3ControllerBase(configuration, server)
 {
@@ -92,7 +93,8 @@ public sealed class V3DeviceController(CloudLoginWebConfiguration configuration,
     [HttpGet("pending")]
     [Authorize]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
-    public async Task<ActionResult<V3DevicePendingResponse>> GetPending([FromQuery(Name = "user_code")] string userCode)
+    public async Task<ActionResult<V3DevicePendingResponse>> GetPending(
+        [FromQuery(Name = "user_code")] string userCode, [FromQuery] bool link = false)
     {
         SetNoStore();
 
@@ -103,7 +105,7 @@ public sealed class V3DeviceController(CloudLoginWebConfiguration configuration,
         if (string.IsNullOrWhiteSpace(userCode))
             return BadRequest();
 
-        DeviceApprovalView? pending = await devices.GetPendingByUserCodeAsync(userCode);
+        DeviceApprovalView? pending = await devices.GetPendingByUserCodeAsync(userCode, link);
 
         if (pending is null)
             return NotFound();

@@ -16,6 +16,7 @@ public sealed class V3WorkspacesController(CloudLoginWebConfiguration configurat
     : V3ControllerBase(configuration, server)
 {
     [HttpGet]
+    [ReplacedBy("api/workspaces")]
     public async Task<ActionResult<List<V3WorkspaceResponse>>> GetMine()
     {
         (WorkspaceAccessService? workspaces, IWorkspaceAccessRepository? accessRepository, Guid? userId) = await ResolveAsync();
@@ -45,6 +46,7 @@ public sealed class V3WorkspacesController(CloudLoginWebConfiguration configurat
     }
 
     [HttpPost]
+    [ReplacedBy("api/workspaces")]
     public async Task<ActionResult<V3WorkspaceResponse>> Create([FromBody] V3CreateWorkspaceRequest request)
     {
         (WorkspaceAccessService? workspaces, _, Guid? userId) = await ResolveAsync();
@@ -63,6 +65,7 @@ public sealed class V3WorkspacesController(CloudLoginWebConfiguration configurat
     }
 
     [HttpGet("{workspaceId:guid}/members")]
+    [HttpGet("/api/workspaces/{workspaceId:guid}/members")]
     public async Task<ActionResult<List<V3WorkspaceMemberResponse>>> GetMembers(Guid workspaceId)
     {
         (WorkspaceAccessService? workspaces, _, Guid? userId) = await ResolveAsync();
@@ -100,6 +103,7 @@ public sealed class V3WorkspacesController(CloudLoginWebConfiguration configurat
     }
 
     [HttpPut("{workspaceId:guid}")]
+    [ReplacedBy("api/workspaces/{workspaceId}")]
     public async Task<ActionResult<V3WorkspaceResponse>> Update(
         Guid workspaceId, [FromBody] V3UpdateWorkspaceRequest request)
     {
@@ -134,6 +138,7 @@ public sealed class V3WorkspacesController(CloudLoginWebConfiguration configurat
     }
 
     [HttpPost("{workspaceId:guid}/invitations")]
+    [ReplacedBy("api/workspaces/{workspaceId}/invitations")]
     public async Task<ActionResult<V3WorkspaceInvitationResponse>> Invite(Guid workspaceId, [FromBody] V3InviteMemberRequest request)
     {
         (WorkspaceAccessService? workspaces, _, Guid? userId) = await ResolveAsync();
@@ -170,6 +175,7 @@ public sealed class V3WorkspacesController(CloudLoginWebConfiguration configurat
     }
 
     [HttpPost("{workspaceId:guid}/invitations/{invitationId}/accept")]
+    [HttpPost("/api/workspaces/{workspaceId:guid}/invitations/{invitationId}/accept")]
     public async Task<ActionResult<V3WorkspaceMemberResponse>> AcceptInvitation(
         Guid workspaceId, string invitationId)
     {
@@ -205,6 +211,7 @@ public sealed class V3WorkspacesController(CloudLoginWebConfiguration configurat
     }
 
     [HttpPut("{workspaceId:guid}/members/{memberId:guid}/roles")]
+    [HttpPut("/api/workspaces/{workspaceId:guid}/members/{memberId:guid}/roles")]
     public async Task<ActionResult> UpdateRoles(Guid workspaceId, Guid memberId, [FromBody] V3UpdateMemberRolesRequest request)
     {
         (WorkspaceAccessService? workspaces, _, Guid? userId) = await ResolveAsync();
@@ -233,6 +240,7 @@ public sealed class V3WorkspacesController(CloudLoginWebConfiguration configurat
     }
 
     [HttpDelete("{workspaceId:guid}/members/{memberId:guid}")]
+    [ReplacedBy("api/workspaces/{workspaceId}/members/{memberId}")]
     public async Task<ActionResult> RemoveMember(Guid workspaceId, Guid memberId)
     {
         (WorkspaceAccessService? workspaces, _, Guid? userId) = await ResolveAsync();
@@ -257,6 +265,7 @@ public sealed class V3WorkspacesController(CloudLoginWebConfiguration configurat
     }
 
     [HttpPut("{workspaceId:guid}/members/{memberId:guid}/state")]
+    [HttpPut("/api/workspaces/{workspaceId:guid}/members/{memberId:guid}/state")]
     public async Task<ActionResult> SetMemberState(
         Guid workspaceId, Guid memberId, [FromBody] V3SetMemberStateRequest request)
     {
@@ -285,6 +294,7 @@ public sealed class V3WorkspacesController(CloudLoginWebConfiguration configurat
     }
 
     [HttpDelete("{workspaceId:guid}")]
+    [ReplacedBy("api/workspaces/{workspaceId}")]
     public async Task<ActionResult> Delete(Guid workspaceId)
     {
         (WorkspaceAccessService? workspaces, _, Guid? userId) = await ResolveAsync();

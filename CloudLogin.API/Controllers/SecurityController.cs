@@ -27,6 +27,7 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
     public sealed record RenamePasskeyBody(string CredentialId, string Name);
 
     [HttpGet("Overview")]
+    [HttpGet("/api/security")]
     public async Task<ActionResult<CloudLoginSecurityOverview>> Overview()
     {
         try
@@ -40,6 +41,7 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
     }
 
     [HttpGet("LoginHistory")]
+    [HttpGet("/api/security/history")]
     public async Task<ActionResult<List<CloudLoginHistoryEntry>>> LoginHistory()
     {
         try
@@ -54,6 +56,7 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
 
     /// <summary>The devices the signed-in user's account is signed in on.</summary>
     [HttpGet("Devices")]
+    [HttpGet("/api/devices")]
     public async Task<ActionResult<List<CloudLoginSignedInDevice>>> Devices()
     {
         try
@@ -71,6 +74,7 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
     /// theirs, which is indistinguishable from one that never existed.
     /// </summary>
     [HttpDelete("Devices/{deviceId}")]
+    [HttpDelete("/api/devices/{deviceId}")]
     public async Task<ActionResult> SignOutDevice(string deviceId)
     {
         try
@@ -88,6 +92,7 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
     /// caller's own ticket, never from the request.
     /// </summary>
     [HttpDelete("Devices")]
+    [HttpDelete("/api/devices")]
     public async Task<ActionResult<int>> SignOutOtherDevices()
     {
         try
@@ -101,6 +106,7 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
     }
 
     [HttpPost("Password")]
+    [HttpPost("/api/security/password")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<IActionResult> Password([FromBody] CloudLoginChangePasswordRequest request)
     {
@@ -121,6 +127,7 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
     }
 
     [HttpPost("DisconnectProvider")]
+    [HttpPost("/api/security/providers/disconnect")]
     public async Task<IActionResult> DisconnectProvider([FromBody] DisconnectProviderBody body)
     {
         try
@@ -139,6 +146,7 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
     }
 
     [HttpPost("Authenticator/Begin")]
+    [HttpPost("/api/security/authenticator/begin")]
     public async Task<ActionResult<CloudLoginAuthenticatorEnrollment>> BeginAuthenticator()
     {
         try
@@ -156,6 +164,7 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
     }
 
     [HttpPost("Authenticator/Confirm")]
+    [HttpPost("/api/security/authenticator/confirm")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<ActionResult<bool>> ConfirmAuthenticator([FromBody] CodeBody body)
     {
@@ -170,6 +179,7 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
     }
 
     [HttpPost("Authenticator/Disable")]
+    [HttpPost("/api/security/authenticator/disable")]
     public async Task<IActionResult> DisableAuthenticator()
     {
         try
@@ -184,6 +194,7 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
     }
 
     [HttpPost("Passkeys/Begin")]
+    [HttpPost("/api/security/passkeys/begin")]
     public async Task<IActionResult> BeginPasskey()
     {
         try
@@ -202,6 +213,7 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
     }
 
     [HttpPost("Passkeys/Complete")]
+    [HttpPost("/api/security/passkeys/complete")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
     public async Task<ActionResult<CloudLoginPasskeySummary>> CompletePasskey([FromBody] CompletePasskeyBody body)
     {
@@ -221,6 +233,7 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
     }
 
     [HttpPost("Passkeys/Remove")]
+    [HttpPost("/api/security/passkeys/remove")]
     public async Task<IActionResult> RemovePasskey([FromBody] CredentialBody body)
     {
         try
@@ -235,6 +248,7 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
     }
 
     [HttpPost("Passkeys/Rename")]
+    [HttpPost("/api/security/passkeys/rename")]
     public async Task<IActionResult> RenamePasskey([FromBody] RenamePasskeyBody body)
     {
         try

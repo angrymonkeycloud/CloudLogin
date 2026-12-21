@@ -9,6 +9,7 @@ namespace AngryMonkey.CloudLogin.API.V3.Admin;
 
 /// <summary>The applications seen using CloudLogin, and the ways an administrator stops one.</summary>
 [Route("api/v3/admin/applications")]
+[Route("api/admin/applications")]
 public sealed class V3AdminApplicationsController(CloudLoginWebConfiguration configuration, ICloudLogin server)
     : V3AdminControllerBase(configuration, server)
 {
@@ -64,6 +65,7 @@ public sealed class V3AdminApplicationsController(CloudLoginWebConfiguration con
 
 /// <summary>The secret keys websites with a backend authenticate with.</summary>
 [Route("api/v3/admin/secret-keys")]
+[Route("api/admin/secret-keys")]
 public sealed class V3AdminSecretKeysController(CloudLoginWebConfiguration configuration, ICloudLogin server)
     : V3AdminControllerBase(configuration, server)
 {

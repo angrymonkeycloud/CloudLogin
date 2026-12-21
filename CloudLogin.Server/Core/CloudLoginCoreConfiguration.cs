@@ -242,6 +242,13 @@ public sealed class DeviceAuthorizationConfiguration
     public Dictionary<string, string> Clients { get; set; } =
         new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Clients that may sign in from a link or QR with the code already in it, for consumer devices such as a TV:
+    /// the person checks that both screens show the same code, then approves. Every other client's person types
+    /// the code, which is the safer way and the one for anything that deploys, pays or administers.
+    /// </summary>
+    public HashSet<string> LinkClients { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>How long a device authorization request stays valid.</summary>
     public TimeSpan CodeLifetime { get; set; } = TimeSpan.FromMinutes(10);
 

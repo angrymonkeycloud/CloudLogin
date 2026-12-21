@@ -16,14 +16,21 @@ public class CloudLoginClient : ICloudLogin
     public required HttpClient HttpServer { get; init; }
     public string LoginUrl => HttpServer.BaseAddress!.AbsoluteUri;
 
+    private HttpClient? _http;
+
+    /// <summary>The login, reached through <see cref="HttpServer"/>, falling back to its older addresses while it does not have the current ones.</summary>
+    private HttpClient Http => _http ??= CloudLoginOlderAddresses.Wrap(HttpServer);
+
     private CloudLoginAdminClient? _admin;
 
     /// <summary>The control-plane API. Only meaningful for someone signed in to the authority as an administrator.</summary>
     public CloudLoginAdminClient Admin => _admin ??= new CloudLoginAdminClient(HttpServer);
 
-    public string UserRoute = "CloudLogin/User";
-    public string AccountRoute = "CloudLogin/Account";
-    public string SecurityRoute = "CloudLogin/Security";
+    private CloudLoginDeviceClient? _devices;
+
+    /// <summary>Approving device sign-ins (a TV, a CLI) as the person signed in to the authority.</summary>
+    public CloudLoginDeviceClient Devices => _devices ??= new CloudLoginDeviceClient(HttpServer);
+
     public string? RedirectUri { get; set; }
     public List<CloudLoginLink>? FooterLinks { get; set; }
 
@@ -117,7 +124,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task<List<CloudLoginProviderDefinition>> GetProviders()
     {
-        HttpResponseMessage response = await HttpServer.GetAsync("api/providers");
+        HttpResponseMessage response = await Http.GetAsync("api/providers");
 
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException($"Failed to get providers. Status code: {response.StatusCode}");
@@ -176,7 +183,7 @@ public class CloudLoginClient : ICloudLogin
     {
         try
         {
-            HttpResponseMessage message = await HttpServer.GetAsync($"{UserRoute}/AutomaticLogin");
+            HttpResponseMessage message = await Http.GetAsync("api/session/automatic-sign-in");
 
             if (message.StatusCode == HttpStatusCode.NoContent)
                 return false;
@@ -191,7 +198,7 @@ public class CloudLoginClient : ICloudLogin
     {
         try
         {
-            HttpResponseMessage message = await HttpServer.GetAsync($"{UserRoute}/GetAllUsers");
+            HttpResponseMessage message = await Http.GetAsync("api/users");
 
             if (message.StatusCode == HttpStatusCode.NoContent) return null;
 
@@ -212,7 +219,7 @@ public class CloudLoginClient : ICloudLogin
     {
         try
         {
-            HttpResponseMessage message = await HttpServer.GetAsync($"{UserRoute}/GetTestUsers");
+            HttpResponseMessage message = await Http.GetAsync("api/users/test");
 
             if (message.StatusCode == HttpStatusCode.NoContent) return [];
 
@@ -230,7 +237,7 @@ public class CloudLoginClient : ICloudLogin
     {
         try
         {
-            HttpResponseMessage message = await HttpServer.GetAsync($"{UserRoute}/GetUserById?id={HttpUtility.UrlEncode(userId.ToString())}");
+            HttpResponseMessage message = await Http.GetAsync($"api/users/{userId}");
 
             if (message.StatusCode == HttpStatusCode.NoContent) return null;
 
@@ -249,7 +256,7 @@ public class CloudLoginClient : ICloudLogin
     {
         try
         {
-            HttpResponseMessage message = await HttpServer.GetAsync($"{UserRoute}/GetUsersByDisplayName?displayname={HttpUtility.UrlEncode(displayName)}");
+            HttpResponseMessage message = await Http.GetAsync($"api/users/search?displayName={HttpUtility.UrlEncode(displayName)}");
 
             if (message.StatusCode == HttpStatusCode.NoContent) return null;
 
@@ -270,7 +277,7 @@ public class CloudLoginClient : ICloudLogin
         if (!UsingDatabase)
             return null;
 
-        HttpResponseMessage message = await HttpServer.GetAsync($"{UserRoute}/GetUserByDisplayName?displayname={HttpUtility.UrlEncode(displayName)}");
+        HttpResponseMessage message = await Http.GetAsync($"api/users/by-display-name?displayName={HttpUtility.UrlEncode(displayName)}");
 
         if (message.StatusCode == HttpStatusCode.NoContent) return null;
 
@@ -287,7 +294,7 @@ public class CloudLoginClient : ICloudLogin
 
         try
         {
-            HttpResponseMessage message = await HttpServer.GetAsync($"{UserRoute}/GetUserByInput?input={HttpUtility.UrlEncode(input)}");
+            HttpResponseMessage message = await Http.GetAsync($"api/users/by-input?input={HttpUtility.UrlEncode(input)}");
 
             if (message.StatusCode == HttpStatusCode.NoContent) return null;
 
@@ -310,7 +317,7 @@ public class CloudLoginClient : ICloudLogin
 
         try
         {
-            HttpResponseMessage message = await HttpServer.GetAsync($"{UserRoute}/GetUserByEmailAdress?email={HttpUtility.UrlEncode(email)}");
+            HttpResponseMessage message = await Http.GetAsync($"api/users/by-email?email={HttpUtility.UrlEncode(email)}");
 
             if (message.StatusCode == HttpStatusCode.NoContent || message.StatusCode == HttpStatusCode.NotFound || message.StatusCode == HttpStatusCode.InternalServerError) return null;
 
@@ -333,7 +340,7 @@ public class CloudLoginClient : ICloudLogin
 
         try
         {
-            HttpResponseMessage message = await HttpServer.GetAsync($"{UserRoute}/GetUserByPhoneNumber?number={HttpUtility.UrlEncode(number)}");
+            HttpResponseMessage message = await Http.GetAsync($"api/users/by-phone?number={HttpUtility.UrlEncode(number)}");
 
             if (message.StatusCode == HttpStatusCode.NoContent || message.StatusCode == HttpStatusCode.NotFound || message.StatusCode == HttpStatusCode.InternalServerError) return null;
 
@@ -358,7 +365,7 @@ public class CloudLoginClient : ICloudLogin
 
         try
         {
-            HttpResponseMessage message = await HttpServer.GetAsync($"CloudLogin/Request/GetUserByRequestId?requestId={HttpUtility.UrlEncode(requestId.ToString())}");
+            HttpResponseMessage message = await Http.GetAsync($"api/qr-sign-in/{requestId}");
 
             if (message.IsSuccessStatusCode)
                 return await message.Content.ReadFromJsonAsync<CloudUser?>(CloudLoginSerialization.Options);
@@ -376,7 +383,7 @@ public class CloudLoginClient : ICloudLogin
         if (!UsingDatabase)
             throw new Exception("Database is not enabled.");
 
-        HttpResponseMessage message = await HttpServer.PostAsync($"CloudLogin/Request/CreateRequest?userID={userId}&requestId={requestId}", null);
+        HttpResponseMessage message = await Http.PostAsync($"api/qr-sign-in/{requestId}/approve?userId={userId}", null);
 
         if (message.StatusCode == HttpStatusCode.BadRequest)
             throw new Exception("Request creation failed.");
@@ -388,7 +395,7 @@ public class CloudLoginClient : ICloudLogin
     //Code functions
     public async Task SendWhatsAppCode(string receiver, string code)
     {
-        await HttpServer.PostAsync($"{UserRoute}/SendWhatsAppCode?receiver={HttpUtility.UrlEncode(receiver)}&code={HttpUtility.UrlEncode(code)}", null);
+        await Http.PostAsync($"api/codes/whatsapp?receiver={HttpUtility.UrlEncode(receiver)}&code={HttpUtility.UrlEncode(code)}", null);
     }
     public async Task<CloudLoginVerificationChallenge> SendVerificationCode(CloudLoginSendCodeRequest request)
     {
@@ -400,7 +407,7 @@ public class CloudLoginClient : ICloudLogin
             { new StringContent(request.Purpose.ToString()), "purpose" }
         };
 
-        HttpResponseMessage message = await HttpServer.PostAsync("CloudLogin/Login/Code/Send", form);
+        HttpResponseMessage message = await Http.PostAsync("api/sign-in/code/send", form);
 
         if (!message.IsSuccessStatusCode)
         {
@@ -425,7 +432,7 @@ public class CloudLoginClient : ICloudLogin
             { new StringContent(request.KeepMeSignedIn.ToString()), "keepMeSignedIn" }
         };
 
-        HttpResponseMessage message = await HttpServer.PostAsync("CloudLogin/Login/Code/Verify", form);
+        HttpResponseMessage message = await Http.PostAsync("api/sign-in/code/verify", form);
 
         // A rejected code is an answer, not a transport failure - but a rate limit or an outage has
         // no body to read, and reporting those as "wrong code" would send someone back to their inbox
@@ -442,7 +449,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task SendEmailCode(string receiver, string code)
     {
-        await HttpServer.PostAsync($"{UserRoute}/SendEmailCode?receiver={HttpUtility.UrlEncode(receiver)}&code={HttpUtility.UrlEncode(code)}", null);
+        await Http.PostAsync($"api/codes/email?receiver={HttpUtility.UrlEncode(receiver)}&code={HttpUtility.UrlEncode(code)}", null);
     }
 
     //User configuration
@@ -453,7 +460,7 @@ public class CloudLoginClient : ICloudLogin
 
         HttpContent content = JsonContent.Create(user);
 
-        await HttpServer.PostAsync($"{UserRoute}/Update", content);
+        await Http.PutAsync("api/users", content);
     }
     public async Task CreateUser(CloudUser user)
     {
@@ -462,15 +469,15 @@ public class CloudLoginClient : ICloudLogin
 
         HttpContent content = JsonContent.Create(user);
 
-        await HttpServer.PostAsync($"{UserRoute}/Create", content);
+        await Http.PostAsync("api/users", content);
     }
     public async Task<string> UploadProfilePicture(Guid userId, byte[] content, string contentType)
     {
         ByteArrayContent body = new(content);
         body.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
 
-        HttpResponseMessage message = await HttpServer.PostAsync(
-            $"{UserRoute}/UploadProfilePicture?userId={userId}&contentType={HttpUtility.UrlEncode(contentType)}", body);
+        HttpResponseMessage message = await Http.PostAsync(
+            $"api/users/{userId}/picture?contentType={HttpUtility.UrlEncode(contentType)}", body);
 
         message.EnsureSuccessStatusCode();
 
@@ -481,13 +488,13 @@ public class CloudLoginClient : ICloudLogin
         if (!UsingDatabase)
             return;
 
-        await HttpServer.DeleteAsync($"{UserRoute}/Delete?userId={userId}");
+        await Http.DeleteAsync($"api/users/{userId}");
     }
     public async Task<CloudUser?> CurrentUser()
     {
         try
         {
-            HttpResponseMessage message = await HttpServer.GetAsync($"{UserRoute}/CurrentUser");
+            HttpResponseMessage message = await Http.GetAsync("api/users/me");
 
             // Anything but a user is no user: a 401 (no valid cookie) or a 404 (a cookie that no
             // longer resolves, after a security change elsewhere) answers with a problem document,
@@ -507,7 +514,7 @@ public class CloudLoginClient : ICloudLogin
     {
         try
         {
-            HttpResponseMessage message = await HttpServer.GetAsync($"{UserRoute}/IsAuthenticated");
+            HttpResponseMessage message = await Http.GetAsync("api/session/signed-in");
 
             if (message.StatusCode == HttpStatusCode.NoContent)
                 return false;
@@ -525,7 +532,7 @@ public class CloudLoginClient : ICloudLogin
         {
             HttpContent content = JsonContent.Create(Input);
 
-            HttpResponseMessage message = await HttpServer.PostAsync($"{UserRoute}/AddUserInput?userId={HttpUtility.UrlEncode(userId.ToString())}", content);
+            HttpResponseMessage message = await Http.PostAsync($"api/users/{userId}/inputs", content);
 
             return;
         }
@@ -554,7 +561,7 @@ public class CloudLoginClient : ICloudLogin
             { new StringContent(request.KeepMeSignedIn.ToString()), "keepMeSignedIn" }
         };
 
-        HttpResponseMessage message = await HttpServer.PostAsync($"CloudLogin/Login/PasswordSignIn", form);
+        HttpResponseMessage message = await Http.PostAsync("api/sign-in/password", form);
 
         if (!message.IsSuccessStatusCode)
         {
@@ -580,7 +587,7 @@ public class CloudLoginClient : ICloudLogin
             { new StringContent(keepMeSignedIn.ToString()), "keepMeSignedIn" }
         };
 
-        HttpResponseMessage message = await HttpServer.PostAsync("CloudLogin/Login/TestSignIn", form);
+        HttpResponseMessage message = await Http.PostAsync("api/sign-in/test", form);
         return message.IsSuccessStatusCode;
     }
 
@@ -590,7 +597,7 @@ public class CloudLoginClient : ICloudLogin
         if (!string.IsNullOrWhiteSpace(referer))
             parameters.Add($"referer={HttpUtility.UrlEncode(referer)}");
 
-        HttpResponseMessage message = await HttpServer.GetAsync($"CloudLogin/Login/Complete?{string.Join("&", parameters)}");
+        HttpResponseMessage message = await Http.GetAsync($"api/sign-in/complete?{string.Join("&", parameters)}");
         message.EnsureSuccessStatusCode();
 
         string target = (await message.Content.ReadAsStringAsync()).Trim();
@@ -614,7 +621,7 @@ public class CloudLoginClient : ICloudLogin
             { new StringContent(request.LastName), "lastName" }
         };
 
-        HttpResponseMessage message = await HttpServer.PostAsync($"CloudLogin/Login/PasswordRegistration", form);
+        HttpResponseMessage message = await Http.PostAsync("api/sign-up/password", form);
 
         if (!message.IsSuccessStatusCode)
         {
@@ -649,7 +656,7 @@ public class CloudLoginClient : ICloudLogin
             { new StringContent(request.KeepMeSignedIn.ToString()), "keepMeSignedIn" }
         };
 
-        HttpResponseMessage message = await HttpServer.PostAsync("CloudLogin/Login/CodeRegistration", form);
+        HttpResponseMessage message = await Http.PostAsync("api/sign-up/code", form);
 
         if (message.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             throw new Exception("The verification code for this address has expired. Please request a new one.");
@@ -662,7 +669,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task<int> GetUserCount()
     {
-        HttpResponseMessage message = await HttpServer.GetAsync($"{UserRoute}/GetUserCount");
+        HttpResponseMessage message = await Http.GetAsync("api/users/count");
 
         if (!message.IsSuccessStatusCode)
             return 0;
@@ -672,8 +679,8 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task SetUserLocked(Guid userId, bool locked)
     {
-        HttpResponseMessage message = await HttpServer.PostAsync(
-            $"{UserRoute}/Admin/SetLocked?userId={userId}&locked={locked}", null);
+        HttpResponseMessage message = await Http.PostAsync(
+            $"api/admin/users/{userId}/locked?locked={locked}", null);
 
         if (!message.IsSuccessStatusCode)
             throw new Exception($"SetUserLocked failed: {message.StatusCode}");
@@ -682,7 +689,7 @@ public class CloudLoginClient : ICloudLogin
     public async Task AdminResetPassword(Guid userId, string newPassword)
     {
         HttpContent content = JsonContent.Create(newPassword);
-        HttpResponseMessage message = await HttpServer.PostAsync($"{UserRoute}/Admin/ResetPassword?userId={userId}", content);
+        HttpResponseMessage message = await Http.PostAsync($"api/admin/users/{userId}/password", content);
 
         if (!message.IsSuccessStatusCode)
             throw new Exception($"AdminResetPassword failed: {await message.Content.ReadAsStringAsync()}");
@@ -690,7 +697,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task SetGlobalAdmin(Guid userId, bool isAdmin)
     {
-        HttpResponseMessage message = await HttpServer.PostAsync($"{UserRoute}/Admin/SetGlobalAdmin?userId={userId}&isAdmin={isAdmin}", null);
+        HttpResponseMessage message = await Http.PostAsync($"api/admin/users/{userId}/global-admin?isAdmin={isAdmin}", null);
 
         if (!message.IsSuccessStatusCode)
             throw new Exception($"SetGlobalAdmin failed: {message.StatusCode}");
@@ -700,7 +707,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task<List<CloudWorkspace>> GetMyWorkspaces()
     {
-        HttpResponseMessage message = await HttpServer.GetAsync($"{AccountRoute}/Workspaces");
+        HttpResponseMessage message = await Http.GetAsync("api/workspaces");
 
         if (!message.IsSuccessStatusCode)
             return [];
@@ -712,7 +719,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task<CloudWorkspaceQuota> GetMyWorkspaceQuota()
     {
-        HttpResponseMessage message = await HttpServer.GetAsync($"{AccountRoute}/Workspaces/Quota");
+        HttpResponseMessage message = await Http.GetAsync("api/workspaces/quota");
 
         // Without a reachable quota the UI shouldn't invent an allowance: report none left rather
         // than offering a create button the server would refuse.
@@ -725,7 +732,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task<List<CloudWorkspaceMember>> GetMyWorkspaceMemberships()
     {
-        HttpResponseMessage message = await HttpServer.GetAsync($"{AccountRoute}/Workspaces/Memberships");
+        HttpResponseMessage message = await Http.GetAsync("api/workspaces/memberships");
 
         if (!message.IsSuccessStatusCode)
             return [];
@@ -735,7 +742,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task<CloudWorkspaceDetail?> GetWorkspaceDetail(Guid workspaceId)
     {
-        HttpResponseMessage message = await HttpServer.GetAsync($"{AccountRoute}/Workspaces/{workspaceId}/Detail");
+        HttpResponseMessage message = await Http.GetAsync($"api/workspaces/{workspaceId}");
 
         if (!message.IsSuccessStatusCode)
             return null;
@@ -746,7 +753,7 @@ public class CloudLoginClient : ICloudLogin
     public async Task<CloudWorkspace> CreateWorkspace(string name)
     {
         HttpContent content = JsonContent.Create(new CloudLoginCreateWorkspaceRequest(name), options: CloudLoginSerialization.Options);
-        HttpResponseMessage message = await HttpServer.PostAsync($"{AccountRoute}/Workspaces", content);
+        HttpResponseMessage message = await Http.PostAsync("api/workspaces", content);
 
         if (!message.IsSuccessStatusCode)
             throw await AccountFailure(message, "We couldn't create that workspace.");
@@ -757,7 +764,7 @@ public class CloudLoginClient : ICloudLogin
     public async Task<CloudWorkspaceInvitation> InviteToWorkspace(Guid workspaceId, string recipient, IReadOnlyList<string>? roles = null)
     {
         HttpContent content = JsonContent.Create(new CloudLoginInviteToWorkspaceRequest(recipient, roles), options: CloudLoginSerialization.Options);
-        HttpResponseMessage message = await HttpServer.PostAsync($"{AccountRoute}/Workspaces/{workspaceId}/Invite", content);
+        HttpResponseMessage message = await Http.PostAsync($"api/workspaces/{workspaceId}/invitations", content);
 
         if (!message.IsSuccessStatusCode)
             throw await AccountFailure(message, "We couldn't send that invitation.");
@@ -768,7 +775,7 @@ public class CloudLoginClient : ICloudLogin
     public async Task<CloudWorkspace> UpdateWorkspace(CloudWorkspace workspace)
     {
         HttpContent content = JsonContent.Create(workspace, options: CloudLoginSerialization.Options);
-        HttpResponseMessage message = await HttpServer.PutAsync($"{AccountRoute}/Workspaces/{workspace.Id}", content);
+        HttpResponseMessage message = await Http.PutAsync($"api/workspaces/{workspace.Id}", content);
 
         if (!message.IsSuccessStatusCode)
             throw await AccountFailure(message, "We couldn't save those changes.");
@@ -778,19 +785,19 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task DeleteWorkspace(Guid workspaceId)
     {
-        HttpResponseMessage message = await HttpServer.DeleteAsync($"{AccountRoute}/Workspaces/{workspaceId}");
+        HttpResponseMessage message = await Http.DeleteAsync($"api/workspaces/{workspaceId}");
 
         if (!message.IsSuccessStatusCode)
             throw await AccountFailure(message, "We couldn't delete that workspace.");
     }
 
-    public Task<CloudWorkspace> ArchiveWorkspace(Guid workspaceId) => SetArchived(workspaceId, "Archive", "We couldn't archive that workspace.");
+    public Task<CloudWorkspace> ArchiveWorkspace(Guid workspaceId) => SetArchived(workspaceId, "archive", "We couldn't archive that workspace.");
 
-    public Task<CloudWorkspace> UnarchiveWorkspace(Guid workspaceId) => SetArchived(workspaceId, "Unarchive", "We couldn't restore that workspace.");
+    public Task<CloudWorkspace> UnarchiveWorkspace(Guid workspaceId) => SetArchived(workspaceId, "unarchive", "We couldn't restore that workspace.");
 
     private async Task<CloudWorkspace> SetArchived(Guid workspaceId, string action, string fallback)
     {
-        HttpResponseMessage message = await HttpServer.PostAsync($"{AccountRoute}/Workspaces/{workspaceId}/{action}", content: null);
+        HttpResponseMessage message = await Http.PostAsync($"api/workspaces/{workspaceId}/{action}", content: null);
 
         if (!message.IsSuccessStatusCode)
             throw await AccountFailure(message, fallback);
@@ -801,7 +808,7 @@ public class CloudLoginClient : ICloudLogin
     public async Task<CloudWorkspaceMember> AddWorkspaceOwner(Guid workspaceId, Guid userId)
     {
         HttpContent content = JsonContent.Create(new CloudLoginWorkspaceOwnerRequest(userId), options: CloudLoginSerialization.Options);
-        HttpResponseMessage message = await HttpServer.PostAsync($"{AccountRoute}/Workspaces/{workspaceId}/Owners", content);
+        HttpResponseMessage message = await Http.PostAsync($"api/workspaces/{workspaceId}/owners", content);
 
         if (!message.IsSuccessStatusCode)
             throw await AccountFailure(message, "We couldn't make that member an owner.");
@@ -811,7 +818,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task<CloudWorkspaceMember> RemoveWorkspaceOwner(Guid workspaceId, Guid userId)
     {
-        HttpResponseMessage message = await HttpServer.DeleteAsync($"{AccountRoute}/Workspaces/{workspaceId}/Owners/{userId}");
+        HttpResponseMessage message = await Http.DeleteAsync($"api/workspaces/{workspaceId}/owners/{userId}");
 
         if (!message.IsSuccessStatusCode)
             throw await AccountFailure(message, "We couldn't remove that owner.");
@@ -821,7 +828,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task RemoveWorkspaceMember(Guid workspaceId, Guid userId)
     {
-        HttpResponseMessage message = await HttpServer.DeleteAsync($"{AccountRoute}/Workspaces/{workspaceId}/Members/{userId}");
+        HttpResponseMessage message = await Http.DeleteAsync($"api/workspaces/{workspaceId}/members/{userId}");
 
         if (!message.IsSuccessStatusCode)
             throw await AccountFailure(message, "We couldn't remove that member.");
@@ -829,7 +836,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task LeaveWorkspace(Guid workspaceId)
     {
-        HttpResponseMessage message = await HttpServer.PostAsync($"{AccountRoute}/Workspaces/{workspaceId}/Leave", content: null);
+        HttpResponseMessage message = await Http.PostAsync($"api/workspaces/{workspaceId}/leave", content: null);
 
         if (!message.IsSuccessStatusCode)
             throw await AccountFailure(message, "We couldn't take you out of that workspace.");
@@ -872,7 +879,7 @@ public class CloudLoginClient : ICloudLogin
     public async Task<CloudWorkspace?> GetWorkspaceById(Guid workspaceId)
     {
         // Service-to-service lookup, gated by the ServiceKey scheme — not reachable from the browser client.
-        HttpResponseMessage message = await HttpServer.GetAsync($"CloudLogin/Service/Workspaces/{workspaceId}");
+        HttpResponseMessage message = await Http.GetAsync($"api/service/workspaces/{workspaceId}");
 
         if (!message.IsSuccessStatusCode)
             return null;
@@ -883,7 +890,7 @@ public class CloudLoginClient : ICloudLogin
     public async Task<List<CloudWorkspace>> GetAllWorkspaces()
     {
         // Service-to-service lookup, gated by the ServiceKey scheme — not reachable from the browser client.
-        HttpResponseMessage message = await HttpServer.GetAsync("CloudLogin/Service/Workspaces");
+        HttpResponseMessage message = await Http.GetAsync("api/service/workspaces");
 
         if (!message.IsSuccessStatusCode)
             return [];
@@ -893,7 +900,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task<List<CloudWorkspaceMember>> GetWorkspaceMembers(Guid workspaceId)
     {
-        HttpResponseMessage message = await HttpServer.GetAsync($"CloudLogin/Service/Workspaces/{workspaceId}/Members");
+        HttpResponseMessage message = await Http.GetAsync($"api/service/workspaces/{workspaceId}/members");
 
         if (!message.IsSuccessStatusCode)
             return [];
@@ -908,7 +915,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task<CloudLoginSecurityOverview> GetSecurityOverview()
     {
-        HttpResponseMessage message = await HttpServer.GetAsync($"{SecurityRoute}/Overview");
+        HttpResponseMessage message = await Http.GetAsync("api/security");
 
         if (!message.IsSuccessStatusCode)
             throw await ReadFailure(message);
@@ -918,7 +925,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task<List<CloudLoginHistoryEntry>> GetMyLoginHistory()
     {
-        HttpResponseMessage message = await HttpServer.GetAsync($"{SecurityRoute}/LoginHistory");
+        HttpResponseMessage message = await Http.GetAsync("api/security/history");
 
         if (!message.IsSuccessStatusCode)
             throw await ReadFailure(message);
@@ -928,7 +935,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task<List<CloudLoginSignedInDevice>> GetMyDevices()
     {
-        HttpResponseMessage message = await HttpServer.GetAsync($"{SecurityRoute}/Devices");
+        HttpResponseMessage message = await Http.GetAsync("api/devices");
 
         if (!message.IsSuccessStatusCode)
             throw await ReadFailure(message);
@@ -938,15 +945,15 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task<bool> SignOutMyDevice(string deviceId)
     {
-        HttpResponseMessage message = await HttpServer.DeleteAsync(
-            $"{SecurityRoute}/Devices/{Uri.EscapeDataString(deviceId)}");
+        HttpResponseMessage message = await Http.DeleteAsync(
+            $"api/devices/{Uri.EscapeDataString(deviceId)}");
 
         return message.IsSuccessStatusCode;
     }
 
     public async Task<int> SignOutMyOtherDevices()
     {
-        HttpResponseMessage message = await HttpServer.DeleteAsync($"{SecurityRoute}/Devices");
+        HttpResponseMessage message = await Http.DeleteAsync("api/devices");
 
         if (!message.IsSuccessStatusCode)
             throw await ReadFailure(message);
@@ -957,7 +964,7 @@ public class CloudLoginClient : ICloudLogin
     public async Task ChangeMyPassword(CloudLoginChangePasswordRequest request)
     {
         HttpContent content = JsonContent.Create(request, options: CloudLoginSerialization.Options);
-        HttpResponseMessage message = await HttpServer.PostAsync($"{SecurityRoute}/Password", content);
+        HttpResponseMessage message = await Http.PostAsync("api/security/password", content);
 
         if (!message.IsSuccessStatusCode)
             throw await ReadFailure(message);
@@ -966,7 +973,7 @@ public class CloudLoginClient : ICloudLogin
     public async Task DisconnectProvider(string providerCode, string input)
     {
         HttpContent content = JsonContent.Create(new { providerCode, input }, options: CloudLoginSerialization.Options);
-        HttpResponseMessage message = await HttpServer.PostAsync($"{SecurityRoute}/DisconnectProvider", content);
+        HttpResponseMessage message = await Http.PostAsync("api/security/providers/disconnect", content);
 
         if (!message.IsSuccessStatusCode)
             throw await ReadFailure(message);
@@ -974,7 +981,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task<CloudLoginAuthenticatorEnrollment> BeginAuthenticatorEnrollment()
     {
-        HttpResponseMessage message = await HttpServer.PostAsync($"{SecurityRoute}/Authenticator/Begin", null);
+        HttpResponseMessage message = await Http.PostAsync("api/security/authenticator/begin", null);
 
         if (!message.IsSuccessStatusCode)
             throw await ReadFailure(message);
@@ -985,7 +992,7 @@ public class CloudLoginClient : ICloudLogin
     public async Task<bool> ConfirmAuthenticatorEnrollment(string code)
     {
         HttpContent content = JsonContent.Create(new { code }, options: CloudLoginSerialization.Options);
-        HttpResponseMessage message = await HttpServer.PostAsync($"{SecurityRoute}/Authenticator/Confirm", content);
+        HttpResponseMessage message = await Http.PostAsync("api/security/authenticator/confirm", content);
 
         // A wrong code answers 200 with false. A failure is something else - a dead session, a
         // rate limit - and must not be reported as "that code isn't right".
@@ -997,7 +1004,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task DisableAuthenticator()
     {
-        HttpResponseMessage message = await HttpServer.PostAsync($"{SecurityRoute}/Authenticator/Disable", null);
+        HttpResponseMessage message = await Http.PostAsync("api/security/authenticator/disable", null);
 
         if (!message.IsSuccessStatusCode)
             throw await ReadFailure(message);
@@ -1005,7 +1012,7 @@ public class CloudLoginClient : ICloudLogin
 
     public async Task<string> BeginPasskeyRegistration()
     {
-        HttpResponseMessage message = await HttpServer.PostAsync($"{SecurityRoute}/Passkeys/Begin", null);
+        HttpResponseMessage message = await Http.PostAsync("api/security/passkeys/begin", null);
 
         if (!message.IsSuccessStatusCode)
             throw await ReadFailure(message);
@@ -1016,7 +1023,7 @@ public class CloudLoginClient : ICloudLogin
     public async Task<CloudLoginPasskeySummary> CompletePasskeyRegistration(string optionsJson, string attestationJson, string? name)
     {
         HttpContent content = JsonContent.Create(new { optionsJson, attestationJson, name }, options: CloudLoginSerialization.Options);
-        HttpResponseMessage message = await HttpServer.PostAsync($"{SecurityRoute}/Passkeys/Complete", content);
+        HttpResponseMessage message = await Http.PostAsync("api/security/passkeys/complete", content);
 
         if (!message.IsSuccessStatusCode)
             throw await ReadFailure(message);
@@ -1027,7 +1034,7 @@ public class CloudLoginClient : ICloudLogin
     public async Task RemovePasskey(string credentialId)
     {
         HttpContent content = JsonContent.Create(new { credentialId }, options: CloudLoginSerialization.Options);
-        HttpResponseMessage message = await HttpServer.PostAsync($"{SecurityRoute}/Passkeys/Remove", content);
+        HttpResponseMessage message = await Http.PostAsync("api/security/passkeys/remove", content);
 
         if (!message.IsSuccessStatusCode)
             throw await ReadFailure(message);
@@ -1036,7 +1043,7 @@ public class CloudLoginClient : ICloudLogin
     public async Task RenamePasskey(string credentialId, string name)
     {
         HttpContent content = JsonContent.Create(new { credentialId, name }, options: CloudLoginSerialization.Options);
-        HttpResponseMessage message = await HttpServer.PostAsync($"{SecurityRoute}/Passkeys/Rename", content);
+        HttpResponseMessage message = await Http.PostAsync("api/security/passkeys/rename", content);
 
         if (!message.IsSuccessStatusCode)
             throw await ReadFailure(message);

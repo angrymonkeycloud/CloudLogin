@@ -325,7 +325,7 @@ public class CloudLoginServerLoginTests
         CloudUser user = await fixture.AddPasswordUserAsync();
         fixture.AuthenticateAs(user);
 
-        Assert.Equal("/Account", await fixture.Server.CompleteLoginRedirect());
+        Assert.Equal("/account", await fixture.Server.CompleteLoginRedirect());
         Assert.Equal(0, fixture.Store.CreateRequestCount);
     }
 

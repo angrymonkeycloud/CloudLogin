@@ -110,6 +110,7 @@ public static class CloudLoginDataExtensions
             // is a 403 at the first admin request.
             (CloudLoginCoreContainers.Applications, CloudLoginCoreContainers.ApplicationsPartitionKey),
             (CloudLoginCoreContainers.SecretKeys, CloudLoginCoreContainers.SecretKeysPartitionKey),
+            (CloudLoginCoreContainers.AccessCodes, CloudLoginCoreContainers.AccessCodesPartitionKey),
 
             // The signing-key fallback is only *used* by a deployment that keeps its token signing
             // keys in Cosmos rather than Key Vault, but it is declared unconditionally, because the
@@ -240,6 +241,28 @@ public static class CloudLoginDataExtensions
 
         builder.WithEnvironment(CloudLoginConfigurationKeys.Storage.AccountName, accountName);
         return builder;
+    }
+
+    /// <summary>
+    /// Keeps the generated identity secret a CloudLogin server had under another resource name.
+    /// </summary>
+    /// <remarks>
+    /// For a login that moves into another project - a standalone login folded into the website,
+    /// for one. The generated secret is named after the resource, and the accounts already stored
+    /// were keyed with the old one, so without this they would stop resolving. The value is the
+    /// same one: kept locally under that name, and in the deployed environment's vault.
+    /// </remarks>
+    /// <param name="builder">The CloudLogin server.</param>
+    /// <param name="previousResourceName">The resource name the login had before, <c>Login</c> for example.</param>
+    public static ICloudLoginServerBuilder WithIdentityHmacSecretOf(
+        this ICloudLoginServerBuilder builder,
+        string previousResourceName)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(previousResourceName);
+
+        return builder.WithIdentityHmacSecret(
+            IdentityHmacSecretParameter.AddFor(builder.ApplicationBuilder, previousResourceName));
     }
 
     /// <summary>

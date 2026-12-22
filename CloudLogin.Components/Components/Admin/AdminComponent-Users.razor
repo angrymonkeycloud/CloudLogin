@@ -9,7 +9,21 @@
     <form class="console-toolbar" @onsubmit="SearchAsync" @onsubmit:preventDefault>
         <input class="console-input" type="search" placeholder="Search by name, email or phone" @bind="_term" />
         <button class="console-btn console-btn--primary" type="submit" disabled="@Busy">Search</button>
+        @if (_canCreateAccounts)
+        {
+            <button class="console-btn" type="button" @onclick="() => _creatingAccount = !_creatingAccount">@(_creatingAccount ? "Cancel" : "Create account")</button>
+        }
     </form>
+
+    @if (_creatingAccount && _canCreateAccounts)
+    {
+        <form class="console-panel console-form" @onsubmit="CreateAccountAsync" @onsubmit:preventDefault>
+            <p class="console-muted">For reviewers and testers. The account has no email, password or provider: it signs in only with the access codes you give it.</p>
+            <label>First name<input class="console-input" @bind="_accountFirstName" maxlength="50" /></label>
+            <label>Last name <span class="console-muted">(optional)</span><input class="console-input" @bind="_accountLastName" maxlength="50" /></label>
+            <button class="console-btn console-btn--primary" type="submit" disabled="@(Busy || string.IsNullOrWhiteSpace(_accountFirstName))">Create account</button>
+        </form>
+    }
 
     @if (_users.Count == 0 && !Busy)
     {
@@ -117,6 +131,81 @@ else
         </div>
     }
 
+    @if (_accessCodesShown)
+    {
+        <h3 class="console-heading">Access codes</h3>
+
+        @if (_issuedCode is not null)
+        {
+            <div class="console-secret" role="alert">
+                <strong>Copy the access code "@_issuedCode.Code.Description" now.</strong>
+                <p>It is shown only once. CloudLogin keeps a hash, not the code, so it cannot be shown again; if it is lost, revoke it and create another. Whoever has it signs in as this account by choosing "Access code" on the sign-in page.</p>
+                <input class="console-input console-mono" readonly value="@_issuedCode.Value" onclick="this.select()" />
+                <button class="console-btn" @onclick="() => _issuedCode = null">I have stored it</button>
+            </div>
+        }
+
+        @if (Can("accesscodes.manage"))
+        {
+            <div class="console-toolbar">
+                <button class="console-btn console-btn--primary" @onclick="() => _creatingCode = !_creatingCode">@(_creatingCode ? "Cancel" : "Create an access code")</button>
+            </div>
+
+            @if (_creatingCode)
+            {
+                <form class="console-panel console-form" @onsubmit="CreateCodeAsync" @onsubmit:preventDefault>
+                    <label>Description <span class="console-muted">(what it is for, for example "Google Play review")</span><input class="console-input" @bind="_codeDescription" maxlength="80" /></label>
+                    <label>Expires <span class="console-muted">(leave empty for a code that does not expire)</span><input class="console-input" type="date" @bind="_codeExpiresOn" /></label>
+                    <label>Sign-ins allowed <span class="console-muted">(leave empty for no limit)</span><input class="console-input" type="number" min="1" max="1000" @bind="_codeMaximumUses" /></label>
+                    <button class="console-btn console-btn--primary" type="submit" disabled="@(Busy || string.IsNullOrWhiteSpace(_codeDescription))">Create</button>
+                </form>
+            }
+        }
+
+        @if (_accessCodes.Count == 0)
+        {
+            <p class="console-empty">No access codes for this account.</p>
+        }
+        else
+        {
+            <div class="console-table-wrap">
+                <table class="console-table">
+                    <thead><tr><th>Code</th><th>Status</th><th>Created</th><th>Expires</th><th>Sign-ins</th><th>Last used</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (CloudLoginAccessCode accessCode in _accessCodes)
+                        {
+                            <tr>
+                                <td>
+                                    @accessCode.Description
+                                    <span class="console-muted console-mono">@accessCode.Id-...</span>
+                                </td>
+                                <td><span class="console-pill console-pill--@StatusClass(accessCode.Status)">@(accessCode.Status == "UsedUp" ? "Used up" : accessCode.Status)</span></td>
+                                <td>@When(accessCode.CreatedOn)<span class="console-muted">@(accessCode.CreatedByAdministrator ? " by an administrator" : " by the account")</span></td>
+                                <td>@(accessCode.ExpiresOn is null ? "Never" : When(accessCode.ExpiresOn))</td>
+                                <td>@accessCode.UseCount@(accessCode.MaximumUses is int maximum ? $" of {maximum}" : "")</td>
+                                <td>@Ago(accessCode.LastUsedOn)</td>
+                                <td>
+                                    @if (accessCode.IsActive && Can("accesscodes.manage"))
+                                    {
+                                        @if (_confirmRevokeCode == accessCode.Id)
+                                        {
+                                            <button class="console-btn console-btn--danger" disabled="@Busy" @onclick="() => RevokeCodeAsync(accessCode)">Confirm revoke</button>
+                                            <button class="console-btn" @onclick="() => _confirmRevokeCode = null">Keep</button>
+                                        }
+                                        else
+                                        {
+                                            <button class="console-btn" @onclick="() => _confirmRevokeCode = accessCode.Id">Revoke</button>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+
     @if (Can("sessions.read"))
     {
         <h3 class="console-heading">Sessions</h3>
@@ -135,6 +224,20 @@ else
     private List<V3AdminUserSummaryResponse> _users = [];
     private V3AdminUserDetailResponse? _detail;
     private List<V3AdminSessionResponse> _sessions = [];
+    private List<CloudLoginAccessCode> _accessCodes = [];
+    private CloudLoginIssuedAccessCode? _issuedCode;
+    private bool _creatingCode;
+    private string? _codeDescription;
+    private DateTime? _codeExpiresOn;
+    private int? _codeMaximumUses;
+    private string? _confirmRevokeCode;
+
+    /// <summary>Shown where the deployment signs people in with codes, or where this account still has some.</summary>
+    private bool _accessCodesShown => Access?.AccessCodesEnabled == true || _accessCodes.Count > 0;
+    private bool _canCreateAccounts => Access?.AccessCodesEnabled == true && Can("accesscodes.manage");
+    private bool _creatingAccount;
+    private string? _accountFirstName;
+    private string? _accountLastName;
 
     protected override async Task OnInitializedAsync()
     {
@@ -172,7 +275,29 @@ else
     {
         _detail = await Api!.GetUserAsync(userId);
         _sessions = Can("sessions.read") ? await Api.GetUserSessionsAsync(userId) : [];
+        _accessCodes = Can("users.read") ? await Api.GetUserAccessCodesAsync(userId) : [];
     });
+
+    private async Task CreateAccountAsync()
+    {
+        V3AdminUserSummaryResponse? created = null;
+
+        await RunAsync(async () => created = await Api!.CreateAccountAsync(_accountFirstName!.Trim(), _accountLastName?.Trim()));
+
+        if (created is null || Error is not null)
+            return;
+
+        _creatingAccount = false;
+        _accountFirstName = _accountLastName = null;
+
+        await OpenAsync(created.UserId);
+
+        if (Error is null)
+        {
+            _creatingCode = true;
+            Notice = "Account created. Create an access code so it can sign in.";
+        }
+    }
 
     private void Close()
     {
@@ -217,6 +342,34 @@ else
         if (Error is null)
             await RefreshAsync();
     }
+
+    private Task CreateCodeAsync() => RunAsync(async () =>
+    {
+        Guid id = _detail!.Summary.UserId;
+        DateTimeOffset? expires = _codeExpiresOn is { } date ? new DateTimeOffset(date.Date, TimeSpan.Zero).AddDays(1) : null;
+
+        _issuedCode = await Api!.CreateUserAccessCodeAsync(id, new CloudLoginAccessCodeRequest
+        {
+            Description = _codeDescription?.Trim(),
+            ExpiresOn = expires,
+            MaximumUses = _codeMaximumUses is > 0 ? _codeMaximumUses : null
+        });
+
+        _creatingCode = false;
+        _codeDescription = null;
+        _codeExpiresOn = null;
+        _codeMaximumUses = null;
+        _accessCodes = await Api.GetUserAccessCodesAsync(id);
+    });
+
+    private Task RevokeCodeAsync(CloudLoginAccessCode accessCode) => RunAsync(async () =>
+    {
+        Guid id = _detail!.Summary.UserId;
+
+        await Api!.RevokeUserAccessCodeAsync(id, accessCode.Id, null);
+        _confirmRevokeCode = null;
+        _accessCodes = await Api.GetUserAccessCodesAsync(id);
+    }, $"\"{accessCode.Description}\" revoked. It no longer signs anyone in.");
 
     private async Task RevokeOneAsync(string familyId)
     {

@@ -95,3 +95,46 @@ public sealed class CosmosSecretKeyRepository(CosmosCoreDatabase database) : ISe
         }
     }
 }
+
+public sealed class CosmosAccessCodeRepository(CosmosCoreDatabase database) : IAccessCodeRepository
+{
+    private readonly CosmosCoreDatabase _database = database;
+
+    private Task<Container> ContainerAsync(CancellationToken cancellationToken) =>
+        _database.GetContainerAsync(CloudLoginCoreContainers.AccessCodes, cancellationToken);
+
+    public async Task<AccessCodeDocument?> GetAsync(string id, CancellationToken cancellationToken = default)
+    {
+        Container container = await ContainerAsync(cancellationToken);
+        return await CosmosCoreOperations.ReadOrNullAsync<AccessCodeDocument>(container, id, new PartitionKey(id), cancellationToken);
+    }
+
+    public async Task<List<AccessCodeDocument>> GetForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        Container container = await ContainerAsync(cancellationToken);
+        QueryDefinition query = new QueryDefinition("SELECT * FROM c WHERE c.UserId = @userId").WithParameter("@userId", userId.ToString());
+
+        return await CosmosCoreOperations.QueryAsync<AccessCodeDocument>(container, query, null, cancellationToken);
+    }
+
+    public async Task CreateAsync(AccessCodeDocument code, CancellationToken cancellationToken = default)
+    {
+        Container container = await ContainerAsync(cancellationToken);
+        await CosmosCoreOperations.CreateOnlyAsync(container, code, new PartitionKey(code.Id), cancellationToken);
+    }
+
+    public async Task<bool> TryReplaceAsync(AccessCodeDocument code, CancellationToken cancellationToken = default)
+    {
+        Container container = await ContainerAsync(cancellationToken);
+
+        try
+        {
+            await CosmosCoreOperations.ReplaceGuardedAsync(container, code, code.Id, new PartitionKey(code.Id), code.ETag, cancellationToken);
+            return true;
+        }
+        catch (CoreConcurrencyException)
+        {
+            return false;
+        }
+    }
+}

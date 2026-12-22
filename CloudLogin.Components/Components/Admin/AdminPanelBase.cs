@@ -51,11 +51,18 @@ public abstract class AdminPanelBase : ComponentBase
         }
     }
 
-    protected static string When(DateTimeOffset? value) => value is { } on ? on.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "Never";
+    protected static string When(DateTimeOffset? value) => IsSet(value, out DateTimeOffset on) ? on.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "Never";
+
+    /// <summary>An account that has never signed in carries the minimum date rather than none.</summary>
+    private static bool IsSet(DateTimeOffset? value, out DateTimeOffset on)
+    {
+        on = value ?? default;
+        return value is { } set && set > DateTimeOffset.MinValue.AddDays(1);
+    }
 
     protected static string Ago(DateTimeOffset? value)
     {
-        if (value is not { } on)
+        if (!IsSet(value, out DateTimeOffset on))
             return "Never";
 
         TimeSpan span = DateTimeOffset.UtcNow - on;

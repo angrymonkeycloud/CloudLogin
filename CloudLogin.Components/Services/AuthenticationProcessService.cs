@@ -189,6 +189,12 @@ namespace AngryMonkey.CloudLogin.Services
                     DisplayInputValue = false;
                     break;
 
+                case ProcessStep.AccessCode:
+                    Title = "Access Code";
+                    Subtitle = "Enter the access code you were given";
+                    DisplayInputValue = false;
+                    break;
+
                 case ProcessStep.TestModeCreate:
                     Title = "New Test Account";
                     Subtitle = "Enter a name for the test user";

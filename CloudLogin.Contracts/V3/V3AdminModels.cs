@@ -17,6 +17,9 @@ public sealed record V3AdminMeResponse
 
     /// <summary>Permission names, for example "applications.manage".</summary>
     public List<string> Permissions { get; init; } = [];
+
+    /// <summary>Whether this deployment signs people in with access codes.</summary>
+    public bool AccessCodesEnabled { get; init; }
 }
 
 public sealed record V3AdminAuditEventModel
@@ -112,6 +115,13 @@ public sealed record V3AdminUserDetailResponse
 public sealed record V3AdminSetDisabledRequest
 {
     public bool Disabled { get; init; }
+}
+
+/// <summary>An account made by an administrator, with a name only. It signs in with access codes.</summary>
+public sealed record V3AdminCreateAccountRequest
+{
+    public string? FirstName { get; init; }
+    public string? LastName { get; init; }
 }
 
 // ── Applications ─────────────────────────────────────────────────────────────────────────────

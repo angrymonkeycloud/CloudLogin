@@ -68,6 +68,7 @@ public static class CoreServiceCollectionExtensions
         services.TryAddSingleton<AdministratorService>();
         services.TryAddSingleton<ApplicationService>();
         services.TryAddSingleton<SecretKeyService>();
+        services.TryAddSingleton<AccessCodeService>();
         services.TryAddSingleton<AdminSessionService>();
         services.TryAddSingleton<AdminUserService>();
         services.TryAddSingleton<AdminDashboardService>();
@@ -136,6 +137,7 @@ public static class CoreServiceCollectionExtensions
         services.TryAddSingleton<IAuditEventRepository, CosmosAuditEventRepository>();
         services.TryAddSingleton<IApplicationRepository, CosmosApplicationRepository>();
         services.TryAddSingleton<ISecretKeyRepository, CosmosSecretKeyRepository>();
+        services.TryAddSingleton<IAccessCodeRepository, CosmosAccessCodeRepository>();
         services.TryAddSingleton<ISigningKeyRepository, CosmosSigningKeyRepository>();
     }
 
@@ -154,6 +156,7 @@ public static class CoreServiceCollectionExtensions
         services.TryAddSingleton<IAuditEventRepository, TableAuditEventRepository>();
         services.TryAddSingleton<IApplicationRepository, TableApplicationRepository>();
         services.TryAddSingleton<ISecretKeyRepository, TableSecretKeyRepository>();
+        services.TryAddSingleton<IAccessCodeRepository, TableAccessCodeRepository>();
         services.TryAddSingleton<ISigningKeyRepository, TableSigningKeyRepository>();
     }
 }

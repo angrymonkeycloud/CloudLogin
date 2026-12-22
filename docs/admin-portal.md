@@ -186,7 +186,7 @@ recorded. Event groups: `Application.*` (`Blocked`, `Unblocked`, `Forgotten`), `
 
 ## Deploying it
 
-The control plane uses two containers: `Applications` (partition `/id`) and `SecretKeys` (partition `/id`). The
+The control plane uses two containers: `Applications` (partition `/id`) and `SecretKeys` (partition `/id`); access codes add `AccessCodes` (partition `/id`, see [access-codes.md](access-codes.md)). The
 Aspire hosting integration declares them with the others, because the server's managed identity has no right to
 create containers. A deployment that provisions Cosmos some other way must create them before the authority
 starts serving: client authentication fails closed while they cannot be read (see "When the registry cannot be

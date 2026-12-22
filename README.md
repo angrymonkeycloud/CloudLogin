@@ -265,6 +265,28 @@ app.MapControllers();
 
 `UseCloudLoginSecurity` enables authentication rate limiting, secure response headers, sensitive-response no-store headers, and same-origin checks for state-changing browser requests.
 
+An embedded host is a full authority: other applications can sign in against it. It adds CloudLogin's controllers and WebAssembly components itself, and puts the sign-in and account components on its own pages:
+
+```csharp
+CloudLoginWebConfiguration login = builder.ReadCloudLoginConfiguration(configuration => configuration.LoginPath = "/login");
+builder.Services.AddCloudLoginEmbedded(login, builder.Configuration);
+builder.Services.AddControllers().AddApplicationPart(typeof(ProvidersController).Assembly);
+
+app.MapRazorComponents<App>()
+    .AddInteractiveWebAssemblyRenderMode()
+    .AddAdditionalAssemblies(typeof(AngryMonkey.CloudLogin.WebAssembly._Imports).Assembly);
+```
+
+```razor
+@page "/login"
+<LoginPageComponent Referer="@Referer" Embedded="true" />
+```
+
+- `LoginPath` names the sign-in page. Applications send people to an authority's root to sign in, so a host whose own home page is at `/` forwards those sign-ins to it.
+- Tokens are issued once `CloudLoginTokens:Issuer` is set, as `AddCloudLogin<TProject>` does in an AppHost, and the service-key scheme is registered for servers given `WithServiceAccess`.
+- The host's `{Assembly}.styles.css` bundle is linked on every page, for the components' styles.
+- A login that moves into the website from its own resource keeps its accounts with `WithIdentityHmacSecretOf("Login")` in the AppHost.
+
 ## .NET MAUI
 
 ```csharp
@@ -406,6 +428,7 @@ CloudLogin includes:
 - Multi-input identity support (email and phone number formats).
 - Global admin user-management experience in account UI.
 - Test mode provider for controlled test-account sign-in.
+- Access codes: codes an administrator or the person themselves makes to sign in to one account without its password, with an optional expiry and sign-in limit. See [`docs/access-codes.md`](docs/access-codes.md).
 
 ## Authentication providers
 
@@ -421,6 +444,7 @@ CloudLogin provider configurations are defined in `AngryMonkey.CloudLogin.Sever.
 | Twitter | `TwitterProviderConfiguration` | Yes | OAuth | X/Twitter account sign-in |
 | WhatsApp | `WhatsAppProviderConfiguration` | No (custom transport) | Phone + verification code send path | Phone-based code delivery |
 | Test Mode | `LoginTestProviders.TestModeConfiguration` | No | Internal test identities | Integration/UAT test sign-in |
+| Access code | `LoginProviders.AccessCodeProviderConfiguration` (`configuration.AddAccessCodes()`) | No | Codes made in the admin console or on the account page | Store reviewers, shared sign-ins without passwords |
 
 A deployment that sends no email can set `AllowUnverifiedRegistration` on the password provider (`Password:AllowUnverifiedRegistration`, off by default). An account is then created from an address and a password, without a code:
 
@@ -516,7 +540,7 @@ CloudLogin has one API and one storage model, on either database:
 - **Sign-in profiles** (`?profile=tv`) restrict entry and authorization methods per client, bound tamper-proof into the flow. See [`docs/signin-profiles.md`](docs/signin-profiles.md).
 - **QR/TV sign-in** implements RFC 8628 device authorization with hashed codes, single-winner approval and consumption, and poll throttling. See [`docs/device-authorization.md`](docs/device-authorization.md).
 - **Workspaces with multiple owners**, policy-based owner/admin/member permissions, ETag-guarded membership changes, and hard last-owner protection.
-- **An admin control plane** for users, the applications seen signing people in (block, unblock, end their sessions, forget), secret keys, sessions, signing keys, providers and the audit trail, with role-limited administrators and dynamic, transaction-bound sign-in destinations in place of origin allowlists. Applications are observed, never registered. See [`docs/admin-portal.md`](docs/admin-portal.md) and [`docs/sign-in-and-logout.md`](docs/sign-in-and-logout.md); it adds two containers, `Applications` and `SecretKeys`.
+- **An admin control plane** for users, the applications seen signing people in (block, unblock, end their sessions, forget), secret keys, sessions, signing keys, providers and the audit trail, with role-limited administrators and dynamic, transaction-bound sign-in destinations in place of origin allowlists. Applications are observed, never registered. See [`docs/admin-portal.md`](docs/admin-portal.md) and [`docs/sign-in-and-logout.md`](docs/sign-in-and-logout.md); it adds two containers, `Applications` and `SecretKeys`, and access codes add `AccessCodes`.
 - **Production signing keys in Azure Key Vault / Managed HSM** (non-exportable, vault-side signing), with an encrypted fallback in the database, which is the default until a vault key is configured.
 
 ## Endpoints developers commonly use

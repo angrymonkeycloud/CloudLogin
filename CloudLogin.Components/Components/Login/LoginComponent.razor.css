@@ -383,7 +383,7 @@
 }
 /* Microsoft account-inspired CloudLogin surface */
 .amc-cloudlogin {
-  width: min(440px, calc(100% - 32px));
+  width: 440px;
   margin: 32px auto;
   padding: 40px 44px 36px;
   overflow: visible;

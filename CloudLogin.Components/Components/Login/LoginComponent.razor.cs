@@ -150,6 +150,8 @@ public partial class LoginComponent : IDisposable
     #region Test Mode State
     private List<CloudUserModel> TestUsers { get; set; } = [];
     private CloudLoginProviderDefinitionModel? TestModeProvider => Providers.FirstOrDefault(p => p.Code.Equals("testmode", StringComparison.OrdinalIgnoreCase));
+    private CloudLoginProviderDefinitionModel? AccessCodeProvider { get; set; }
+    private string AccessCodeValue { get; set; } = string.Empty;
     #endregion
 
     #region Lifecycle Methods
@@ -166,6 +168,8 @@ public partial class LoginComponent : IDisposable
         if (VisibleMethods.Count > 0)
             Providers = [.. Providers.Where(provider =>
                 VisibleMethods.Contains(provider.Code, StringComparer.OrdinalIgnoreCase))];
+        AccessCodeProvider = Providers.FirstOrDefault(provider => provider.Code.Equals("accesscode", StringComparison.OrdinalIgnoreCase));
+        Providers.RemoveAll(provider => provider.Code.Equals("accesscode", StringComparison.OrdinalIgnoreCase));
         Auth.RegistersWithoutCode = RegistersWithoutCode;
         OnInput = StateHasChanged;
 
@@ -431,6 +435,46 @@ public partial class LoginComponent : IDisposable
         while (existingEmails.Contains(candidate));
 
         return candidate;
+    }
+
+    private async Task OnAccessCodeClickedAsync()
+    {
+        AccessCodeValue = string.Empty;
+        Auth.Errors.Clear();
+        await Auth.SwitchStep(ProcessStep.AccessCode);
+    }
+
+    private async Task OnAccessCodeKeyPressed(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+            await OnAccessCodeSignInAsync();
+    }
+
+    private async Task OnAccessCodeSignInAsync()
+    {
+        if (string.IsNullOrWhiteSpace(AccessCodeValue) || Auth.IsLoading)
+            return;
+
+        Auth.StartLoading();
+        Auth.Errors.Clear();
+
+        try
+        {
+            if (await cloudLogin.AccessCodeLogin(AccessCodeValue, KeepMeSignedIn))
+            {
+                AccessCodeValue = string.Empty;
+                await NavigateToRefererAsync();
+                return;
+            }
+
+            Auth.Errors.Add("That access code doesn't work. Check it and try again, or ask for a new one.");
+        }
+        catch
+        {
+            Auth.Errors.Add("Signing in with the access code failed. Please try again in a minute.");
+        }
+
+        Auth.EndLoading();
     }
 
     private async Task OnTestModeClickedAsync()

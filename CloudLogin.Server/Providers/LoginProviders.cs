@@ -53,6 +53,38 @@ public class LoginProviders
         }
     }
 
+    /// <summary>
+    /// Sign-in with an access code: a code an administrator made for an account, or a person made for their own, typed on the sign-in
+    /// page in place of an address and password. Off unless added.
+    /// </summary>
+    public class AccessCodeProviderConfiguration : ProviderConfiguration
+    {
+        public const string ProviderCode = "accesscode";
+
+        public AccessCodeProviderConfiguration(IConfigurationSection configurationSection)
+            : this(configurationSection["Label"], configurationSection.GetValue(nameof(AllowSelfService), true), configurationSection.GetValue(nameof(AllowAdministrators), false))
+        {
+        }
+
+        public AccessCodeProviderConfiguration(string? label = null, bool allowSelfService = true, bool allowAdministrators = false)
+        {
+            Init(ProviderCode, false, label ?? "Access code");
+            HandleUpdateOnly = false;
+            InputRequired = false;
+            AllowSelfService = allowSelfService;
+            AllowAdministrators = allowAdministrators;
+        }
+
+        /// <summary>Whether people may make codes for their own account from the account page. Administrators always can.</summary>
+        public bool AllowSelfService { get; set; }
+
+        /// <summary>
+        /// Whether a code may sign in to an account that administers CloudLogin. Off by default, so a shared code can never hand someone
+        /// the keys to every other account.
+        /// </summary>
+        public bool AllowAdministrators { get; set; }
+    }
+
     //public class CustomProviderConfiguration : ProviderConfiguration
     //{
     //    public CustomProviderConfiguration(IConfigurationSection configurationSection, bool handleUpdateOnly = false)

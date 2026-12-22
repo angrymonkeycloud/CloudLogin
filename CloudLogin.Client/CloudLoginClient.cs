@@ -576,6 +576,21 @@ public class CloudLoginClient : ICloudLogin
         return true;
     }
 
+    public async Task<bool> AccessCodeLogin(string code, bool keepMeSignedIn = false)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+            return false;
+
+        MultipartFormDataContent form = new()
+        {
+            { new StringContent(code.Trim()), "code" },
+            { new StringContent(keepMeSignedIn.ToString()), "keepMeSignedIn" }
+        };
+
+        HttpResponseMessage message = await Http.PostAsync("api/sign-in/access-code", form);
+        return message.IsSuccessStatusCode;
+    }
+
     public async Task<bool> TestLogin(Guid userId, bool keepMeSignedIn = false)
     {
         if (userId == Guid.Empty)
@@ -959,6 +974,41 @@ public class CloudLoginClient : ICloudLogin
             throw await ReadFailure(message);
 
         return await message.Content.ReadFromJsonAsync<int>(CloudLoginSerialization.Options);
+    }
+
+    public async Task<List<CloudLoginAccessCode>> GetMyAccessCodes()
+    {
+        HttpResponseMessage message = await Http.GetAsync("api/access-codes");
+
+        if (!message.IsSuccessStatusCode)
+            throw await ReadFailure(message);
+
+        return await message.Content.ReadFromJsonAsync<List<CloudLoginAccessCode>>(CloudLoginSerialization.Options) ?? [];
+    }
+
+    public async Task<CloudLoginIssuedAccessCode> CreateMyAccessCode(CloudLoginAccessCodeRequest request)
+    {
+        HttpContent content = JsonContent.Create(request, options: CloudLoginSerialization.Options);
+        HttpResponseMessage message = await Http.PostAsync("api/access-codes", content);
+
+        if (!message.IsSuccessStatusCode)
+            throw await ReadFailure(message);
+
+        return await message.Content.ReadFromJsonAsync<CloudLoginIssuedAccessCode>(CloudLoginSerialization.Options)
+            ?? throw new InvalidOperationException("The access code was not returned.");
+    }
+
+    public async Task<bool> RevokeMyAccessCode(string codeId)
+    {
+        HttpResponseMessage message = await Http.DeleteAsync($"api/access-codes/{Uri.EscapeDataString(codeId)}");
+
+        if (message.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return false;
+
+        if (!message.IsSuccessStatusCode)
+            throw await ReadFailure(message);
+
+        return true;
     }
 
     public async Task ChangeMyPassword(CloudLoginChangePasswordRequest request)

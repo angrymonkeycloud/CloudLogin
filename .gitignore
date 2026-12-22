@@ -354,3 +354,6 @@ node_modules/
 playwright-report/
 test-results/
 TestResults/
+
+# Minified copies the editor writes next to component styles
+*.razor.min.css

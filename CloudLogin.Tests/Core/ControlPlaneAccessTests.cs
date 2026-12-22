@@ -276,6 +276,41 @@ public class ControlPlaneAccessTests
     // ── Users ───────────────────────────────────────────────────────────────
 
     [Fact]
+    public async Task AnAdministrator_CreatesANameOnlyAccount_WithNoWayToSignInButAccessCodes()
+    {
+        Guid admin = await AddUserAsync([AdminRoles.UserAdministrator]);
+
+        AdminUserSummary summary = await _userService.CreateAccountAsync(admin, "  Play ", " Reviewer ");
+
+        UserDocument created = (await _users.GetAsync(summary.UserId))!;
+        Assert.Equal("Play", created.FirstName);
+        Assert.Equal("Reviewer", created.LastName);
+        Assert.Equal(UserStates.Active, created.State);
+        Assert.Empty(created.Contacts);
+        Assert.False(created.IsGlobalAdmin);
+        Assert.False(created.IsTest);
+        Assert.Empty(created.AdminRoles);
+        Assert.Empty(await _credentials.GetAllForUserAsync(summary.UserId));
+        Assert.Null(summary.PrimaryContact);
+        Assert.Single(_auditEvents.Events, entry => entry.EventType == AuditEventTypes.UserCreatedByAdministrator
+            && entry.ActorUserId == admin.ToString() && entry.UserId == summary.UserId.ToString());
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("   ", "Reviewer")]
+    [InlineData("A name far longer than the fifty characters allowed", null)]
+    public async Task CreatingAnAccount_NeedsAFirstNameOfSensibleLength(string? firstName, string? lastName)
+    {
+        Guid admin = await AddUserAsync([AdminRoles.FullAdministrator]);
+
+        AdminException exception = await Assert.ThrowsAsync<AdminException>(() => _userService.CreateAccountAsync(admin, firstName, lastName));
+
+        Assert.Equal(AdminErrorKinds.Invalid, exception.Kind);
+        Assert.Empty(_auditEvents.Events.Where(entry => entry.EventType == AuditEventTypes.UserCreatedByAdministrator));
+    }
+
+    [Fact]
     public async Task DisablingAnAccount_EndsItsSessionsAndRotatesTheSecurityStamp()
     {
         Guid admin = await AddUserAsync([AdminRoles.FullAdministrator]);

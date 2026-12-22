@@ -39,7 +39,7 @@ public class AdminConsoleRenderingTests
     private static readonly string[] AllPermissions =
     [
         "dashboard.read", "users.read", "users.manage", "sessions.read", "sessions.revoke", "applications.read", "applications.manage",
-        "secretkeys.manage", "secretkeys.revoke", "keys.read", "keys.manage", "providers.read",
+        "secretkeys.manage", "secretkeys.revoke", "accesscodes.manage", "keys.read", "keys.manage", "providers.read",
         "audit.read", "administrators.read", "administrators.manage"
     ];
 

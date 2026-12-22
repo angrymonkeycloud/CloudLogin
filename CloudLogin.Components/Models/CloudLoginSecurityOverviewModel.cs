@@ -13,6 +13,7 @@ public class CloudLoginSecurityOverviewModel
     public DateTimeOffset? AuthenticatorEnrolledOn { get; set; }
     public List<CloudLoginPasskeySummaryModel> Passkeys { get; set; } = [];
     public List<CloudLoginConnectedProviderModel> ConnectedProviders { get; set; } = [];
+    public bool AccessCodesAvailable { get; set; }
     public List<CloudLoginProviderDefinitionModel> AvailableProviders { get; set; } = [];
 }
 
@@ -27,6 +28,7 @@ public static class CloudLoginSecurityOverviewModelExtensions
         AuthenticatorEnrolledOn = source.AuthenticatorEnrolledOn,
         Passkeys = [.. source.Passkeys.Select(passkey => passkey.ToModel())],
         ConnectedProviders = [.. source.ConnectedProviders.Select(provider => provider.ToModel())],
+        AccessCodesAvailable = source.AccessCodesAvailable,
         AvailableProviders = [.. source.AvailableProviders.Select(provider => provider.ToModel())]
     };
 }

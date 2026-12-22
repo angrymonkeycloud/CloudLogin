@@ -42,6 +42,10 @@ public sealed class CloudLoginAdminClient(HttpClient http)
 
     public Task<V3AdminUserDetailResponse> GetUserAsync(Guid userId, CancellationToken ct = default) => Get<V3AdminUserDetailResponse>($"users/{userId}", ct);
 
+    /// <summary>Makes an account with a name only, which signs in with the access codes an administrator gives it.</summary>
+    public Task<V3AdminUserSummaryResponse> CreateAccountAsync(string firstName, string? lastName, CancellationToken ct = default) =>
+        Send<V3AdminUserSummaryResponse>(HttpMethod.Post, "users", new V3AdminCreateAccountRequest { FirstName = firstName, LastName = lastName }, ct);
+
     public Task<V3AdminUserSummaryResponse> SetUserDisabledAsync(Guid userId, bool disabled, CancellationToken ct = default) =>
         Send<V3AdminUserSummaryResponse>(HttpMethod.Post, $"users/{userId}/disabled", new V3AdminSetDisabledRequest { Disabled = disabled }, ct);
 
@@ -54,6 +58,16 @@ public sealed class CloudLoginAdminClient(HttpClient http)
 
     public Task RevokeUserPasskeyAsync(Guid userId, string credentialId, CancellationToken ct = default) =>
         Send(HttpMethod.Delete, $"users/{userId}/passkeys/{Uri.EscapeDataString(credentialId)}", null, ct);
+
+    public Task<List<CloudLoginAccessCode>> GetUserAccessCodesAsync(Guid userId, CancellationToken ct = default) =>
+        Get<List<CloudLoginAccessCode>>($"users/{userId}/access-codes", ct);
+
+    /// <summary>Makes an access code for the account. The returned code is shown once and cannot be read again.</summary>
+    public Task<CloudLoginIssuedAccessCode> CreateUserAccessCodeAsync(Guid userId, CloudLoginAccessCodeRequest request, CancellationToken ct = default) =>
+        Send<CloudLoginIssuedAccessCode>(HttpMethod.Post, $"users/{userId}/access-codes", request, ct);
+
+    public Task RevokeUserAccessCodeAsync(Guid userId, string codeId, string? reason, CancellationToken ct = default) =>
+        Send(HttpMethod.Post, $"users/{userId}/access-codes/{Uri.EscapeDataString(codeId)}/revoke", new V3AdminRevokeRequest { Reason = reason }, ct);
 
     // ── Applications ─────────────────────────────────────────────────────────────────────────
 

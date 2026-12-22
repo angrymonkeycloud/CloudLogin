@@ -61,6 +61,9 @@ public interface ICloudLogin
     // Authentication methods using models
     Task<bool> PasswordLogin(CloudLoginPasswordLoginRequest request);
     Task<bool> TestLogin(Guid userId, bool keepMeSignedIn = false);
+
+    /// <summary>Signs the person in with an access code. False for a code that is wrong, used up, expired or revoked, without saying which.</summary>
+    Task<bool> AccessCodeLogin(string code, bool keepMeSignedIn = false);
     Task<string> CompleteLoginRedirect(string? referer = null, bool isMobileApp = false);
     Task<CloudUser> PasswordRegistration(CloudLoginPasswordRegistrationRequest request);
     Task<CloudUser> CodeRegistration(CloudLoginCodeRegistrationRequest request);
@@ -193,6 +196,15 @@ public interface ICloudLogin
     /// The device to keep is decided from the caller's own session, never from a parameter.
     /// </summary>
     Task<int> SignOutMyOtherDevices();
+
+    /// <summary>The signed-in user's own access codes, active ones first.</summary>
+    Task<List<CloudLoginAccessCode>> GetMyAccessCodes();
+
+    /// <summary>Makes an access code for the signed-in user's own account. The code is in the answer and is never shown again.</summary>
+    Task<CloudLoginIssuedAccessCode> CreateMyAccessCode(CloudLoginAccessCodeRequest request);
+
+    /// <summary>Stops one of the signed-in user's own access codes working. False when it is not theirs.</summary>
+    Task<bool> RevokeMyAccessCode(string codeId);
 
     /// <summary>Sets or changes the signed-in user's password.</summary>
     Task ChangeMyPassword(CloudLoginChangePasswordRequest request);

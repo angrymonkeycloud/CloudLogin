@@ -365,6 +365,7 @@
   font-weight: 600;
   background: #f1f3f5;
   color: #495057;
+  white-space: nowrap;
 }
 .admin-console ::deep .console-pill--ok {
   background: #d1e7dd;
@@ -492,6 +493,9 @@
   font-size: 0.85rem;
   font-weight: 600;
   color: #374151;
+}
+.admin-console ::deep .console-form label .console-input {
+  flex: none;
 }
 .admin-console ::deep .console-form fieldset {
   border: 1px solid #e9ecef;

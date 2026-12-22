@@ -23,7 +23,9 @@ else
                                                EnableWorkspaces="@EnableWorkspaces"
                                                WorkspaceLabel="@WorkspaceLabel"
                                                WorkspaceLabelPlural="@WorkspaceLabelPlural"
-                                               BasePath="@BasePath" />
+                                               BasePath="@BasePath"
+                                               BackUrl="@BackUrl"
+                                               BackLabel="@BackLabel" />
 }
 
 @code {
@@ -41,4 +43,10 @@ else
 
     /// <summary>The path the host mounted this page at, e.g. "/Account". Used to build and parse every tab and workspace URL.</summary>
     [Parameter] public string BasePath { get; set; } = "/account";
+
+    /// <summary>Where the back link leads, usually "/" of the website hosting this page. Without it there is no back link.</summary>
+    [Parameter] public string? BackUrl { get; set; }
+
+    /// <summary>What the back link says, e.g. "Back to My Shop".</summary>
+    [Parameter] public string BackLabel { get; set; } = "Back to the website";
 }

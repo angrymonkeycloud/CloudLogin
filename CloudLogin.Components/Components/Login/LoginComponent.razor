@@ -372,6 +372,26 @@
                 <button class="amc-cloudlogin-button" @onclick="() => Auth.SwitchStep(ProcessStep.InputValue)">Back</button>
             </div>
         }
+        else if (Auth.CurrentStep == ProcessStep.AccessCode)
+        {
+            <div class="login-form _center _accesscode">
+                <div class="login-form-input">
+                    <div class="amc-cloudlogin-input">
+                        <label for="accessCode">Access code</label>
+                        <input @onkeydown="OnAccessCodeKeyPressed" autofocus type="text" id="accessCode" class="@(!string.IsNullOrEmpty(AccessCodeValue) ? "active" : "")"
+                               @bind-value="AccessCodeValue" @bind-value:event="oninput" spellcheck="false" autocomplete="one-time-code" autocapitalize="characters" />
+                    </div>
+                    @KeepSignedInOption
+                    <div class="row">
+                        <button class="amc-cloudlogin-button _solid @(string.IsNullOrWhiteSpace(AccessCodeValue) || Auth.IsLoading ? "--disable" : "")" @onclick="OnAccessCodeSignInAsync">
+                            <span>Sign In</span>
+                            <AngryMonkey.CloudComponents.Icons.LoadingButton />
+                        </button>
+                    </div>
+                </div>
+                <button class="amc-cloudlogin-button" @onclick="() => Auth.SwitchStep(ProcessStep.InputValue)">Back</button>
+            </div>
+        }
         else if (Auth.CurrentStep == ProcessStep.TestModeCreate)
         {
             <div class="login-form _center">
@@ -436,6 +456,15 @@
                                 <div class="amc-cloudlogin-provider-label">@provider.Label</div>
                             </button>
                         }
+                    </div>
+                }
+
+                @if (AccessCodeProvider != null)
+                {
+                    <div class="amc-cloudlogin-providers">
+                        <button class="amc-cloudlogin-provider _accesscode @(Auth.IsLoading ? "--disable" : "")" @onclick="OnAccessCodeClickedAsync">
+                            <div class="amc-cloudlogin-provider-label">@AccessCodeProvider.Label</div>
+                        </button>
                     </div>
                 }
 

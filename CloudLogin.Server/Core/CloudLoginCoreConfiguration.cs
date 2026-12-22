@@ -32,6 +32,10 @@ public static class CloudLoginCoreContainers
     public const string SecretKeys = "SecretKeys";
     public const string SecretKeysPartitionKey = "/id";
 
+    /// <summary>Access codes that sign one person in without their password. No TTL.</summary>
+    public const string AccessCodes = "AccessCodes";
+    public const string AccessCodesPartitionKey = "/id";
+
     /// <summary>
     /// Azure Table Storage table names (permanent point-lookup records only).
     /// <para>

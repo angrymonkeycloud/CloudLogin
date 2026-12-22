@@ -94,6 +94,7 @@ public static class CloudLoginConfigurationExtensions
         AddWhenConfigured("Twitter", "Twitter", section => new LoginProviders.TwitterProviderConfiguration(section));
         AddWhenConfigured("WhatsApp", "WhatsApp", section => new LoginProviders.WhatsAppProviderConfiguration(section));
         AddWhenConfigured("TestMode", "testmode", section => new LoginTestProviders.TestModeConfiguration(section));
+        AddWhenConfigured("AccessCode", LoginProviders.AccessCodeProviderConfiguration.ProviderCode, section => new LoginProviders.AccessCodeProviderConfiguration(section));
 
         ApplyEntraCredentials(configuration, providers);
 

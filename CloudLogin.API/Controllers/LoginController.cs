@@ -21,6 +21,11 @@ public class LoginController(CloudLoginWebConfiguration configuration, CloudLogi
     public async Task<IActionResult> TestSignIn([FromForm] Guid userId, [FromForm] bool keepMeSignedIn = false)
         => await _server.TestLogin(userId, keepMeSignedIn) ? Ok() : Unauthorized();
 
+    [HttpPost("/api/sign-in/access-code")]
+    [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
+    public async Task<IActionResult> AccessCodeSignIn([FromForm] string code, [FromForm] bool keepMeSignedIn = false)
+        => await _server.AccessCodeLogin(code, keepMeSignedIn) ? Ok() : Unauthorized();
+
     [HttpGet("Login/Complete")]
     [HttpGet("/api/sign-in/complete")]
     public async Task<IActionResult> CompleteLogin(string? referer = null, bool isMobileApp = false)

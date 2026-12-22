@@ -35,6 +35,9 @@ public record CloudLoginSecurityOverview
     /// <summary>Providers linked to this account, with the input they're linked through.</summary>
     public List<CloudLoginConnectedProvider> ConnectedProviders { get; set; } = [];
 
+    /// <summary>Whether this person may make access codes for their own account.</summary>
+    public bool AccessCodesAvailable { get; set; }
+
     /// <summary>Providers the host supports that this account hasn't linked yet.</summary>
     public List<CloudLoginProviderDefinition> AvailableProviders { get; set; } = [];
 }

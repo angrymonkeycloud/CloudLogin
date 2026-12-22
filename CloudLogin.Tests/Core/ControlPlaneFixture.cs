@@ -115,6 +115,44 @@ internal sealed class InMemorySecretKeyRepository : ISecretKeyRepository
     }
 }
 
+internal sealed class InMemoryAccessCodeRepository : IAccessCodeRepository
+{
+    public ConcurrentDictionary<string, AccessCodeDocument> Documents { get; } = new(StringComparer.Ordinal);
+
+    public Task<AccessCodeDocument?> GetAsync(string id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Documents.TryGetValue(id, out AccessCodeDocument? code) ? TestClone.Clone(code) : null);
+
+    public Task<List<AccessCodeDocument>> GetForUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Documents.Values.Where(code => code.UserId == userId.ToString()).Select(TestClone.Clone).ToList());
+
+    public Task CreateAsync(AccessCodeDocument code, CancellationToken cancellationToken = default)
+    {
+        AccessCodeDocument copy = TestClone.Clone(code);
+        copy.ETag = Guid.NewGuid().ToString();
+
+        if (!Documents.TryAdd(copy.Id, copy))
+            throw new CoreConflictException("Code exists.");
+
+        code.ETag = copy.ETag;
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> TryReplaceAsync(AccessCodeDocument code, CancellationToken cancellationToken = default)
+    {
+        lock (Documents)
+        {
+            if (!Documents.TryGetValue(code.Id, out AccessCodeDocument? current) || !string.Equals(current.ETag, code.ETag, StringComparison.Ordinal))
+                return Task.FromResult(false);
+
+            AccessCodeDocument copy = TestClone.Clone(code);
+            copy.ETag = Guid.NewGuid().ToString();
+            Documents[code.Id] = copy;
+            code.ETag = copy.ETag;
+            return Task.FromResult(true);
+        }
+    }
+}
+
 /// <summary>The control plane wired over in-memory storage, the way the host wires it over Cosmos.</summary>
 internal sealed class ControlPlaneFixture
 {
@@ -128,6 +166,7 @@ internal sealed class ControlPlaneFixture
     public InMemoryAuditEventRepository AuditEvents { get; } = new();
     public InMemoryApplicationRepository Applications { get; } = new();
     public InMemorySecretKeyRepository SecretKeyStore { get; } = new();
+    public InMemoryAccessCodeRepository AccessCodeStore { get; } = new();
     public InMemorySessionRepository Sessions { get; } = new();
     public InMemoryUserRepository Users { get; } = new();
     public CloudLoginTokenOptions Options { get; }
@@ -136,6 +175,7 @@ internal sealed class ControlPlaneFixture
     public ClientDirectory Directory { get; }
     public ApplicationService Apps { get; }
     public SecretKeyService Keys { get; }
+    public AccessCodeService AccessCodes { get; }
 
     public ControlPlaneFixture(Action<CloudLoginTokenOptions>? configure = null)
     {
@@ -150,6 +190,7 @@ internal sealed class ControlPlaneFixture
         Directory = new ClientDirectory(wrapped, Applications, SecretKeyStore, Audit, null, Clock);
         Apps = new ApplicationService(Applications, Sessions, SessionService, Directory, Audit);
         Keys = new SecretKeyService(SecretKeyStore, Directory, Audit, wrapped, Clock);
+        AccessCodes = new AccessCodeService(AccessCodeStore, Audit, Clock);
     }
 
     /// <summary>A new process over the same storage: fresh caches, the same keys and applications.</summary>

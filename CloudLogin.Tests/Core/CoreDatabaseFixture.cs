@@ -41,6 +41,7 @@ internal sealed class CoreDatabaseFixture
     public required IAuditEventRepository AuditEvents { get; init; }
     public required IApplicationRepository Applications { get; init; }
     public required ISecretKeyRepository SecretKeys { get; init; }
+    public required IAccessCodeRepository AccessCodes { get; init; }
     public ISigningKeyRepository? SigningKeys { get; init; }
 
     public static string? StorageConnection => Value(StorageVariable);
@@ -95,7 +96,8 @@ internal sealed class CoreDatabaseFixture
             Requests = new InMemoryLoginRequestRepository(),
             AuditEvents = new InMemoryAuditEventRepository(),
             Applications = new InMemoryApplicationRepository(),
-            SecretKeys = new InMemorySecretKeyRepository()
+            SecretKeys = new InMemorySecretKeyRepository(),
+            AccessCodes = new InMemoryAccessCodeRepository()
         }
     };
 
@@ -110,6 +112,7 @@ internal sealed class CoreDatabaseFixture
         AuditEvents = new TableAuditEventRepository(tables),
         Applications = new TableApplicationRepository(tables),
         SecretKeys = new TableSecretKeyRepository(tables),
+        AccessCodes = new TableAccessCodeRepository(tables),
         SigningKeys = new TableSigningKeyRepository(tables)
     };
 
@@ -124,6 +127,7 @@ internal sealed class CoreDatabaseFixture
         AuditEvents = new CosmosAuditEventRepository(cosmos),
         Applications = new CosmosApplicationRepository(cosmos),
         SecretKeys = new CosmosSecretKeyRepository(cosmos),
+        AccessCodes = new CosmosAccessCodeRepository(cosmos),
         SigningKeys = new CosmosSigningKeyRepository(cosmos)
     };
 }

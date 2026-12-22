@@ -24,7 +24,8 @@ public sealed class V3AdminController(CloudLoginWebConfiguration configuration, 
             DisplayName = user?.DisplayName,
             IsGlobalAdmin = access.IsGlobalAdmin,
             Roles = [.. access.Roles.Select(role => role.ToString())],
-            Permissions = [.. access.Permissions.Order(StringComparer.Ordinal)]
+            Permissions = [.. access.Permissions.Order(StringComparer.Ordinal)],
+            AccessCodesEnabled = Server.AccessCodesEnabled
         });
     });
 
@@ -92,6 +93,16 @@ public sealed class V3AdminUsersController(CloudLoginWebConfiguration configurat
             return Ok(users.Select(V3AdminMapper.ToModel));
         });
 
+    /// <summary>Makes an account that signs in only with access codes, for reviewers and testers.</summary>
+    [HttpPost]
+    public Task<IActionResult> Create([FromBody] V3AdminCreateAccountRequest request) => AdminAsync(AdminPermissions.AccessCodesManage, async access =>
+    {
+        if (!Server.AccessCodesEnabled)
+            throw AdminException.Invalid("Access codes are not turned on for this deployment, so the account could not sign in.");
+
+        return Ok(V3AdminMapper.ToModel(await Service<AdminUserService>().CreateAccountAsync(access.UserId, request.FirstName, request.LastName, Cancellation)));
+    });
+
     [HttpGet("{userId:guid}")]
     public Task<IActionResult> Get(Guid userId) => AdminAsync(AdminPermissions.UsersRead, async _ =>
         Ok(V3AdminMapper.ToModel(await Service<AdminUserService>().GetDetailAsync(userId, Cancellation))));
@@ -119,6 +130,34 @@ public sealed class V3AdminUsersController(CloudLoginWebConfiguration configurat
         await Service<AdminSessionService>().SignOutEverywhereAsync(access.UserId, userId, Cancellation);
         return NoContent();
     });
+
+    [HttpGet("{userId:guid}/access-codes")]
+    public Task<IActionResult> AccessCodes(Guid userId) => AdminAsync(AdminPermissions.UsersRead, async _ =>
+        Ok((await Service<AccessCodeService>().ListForUserAsync(userId, Cancellation)).Select(view => view.ToContract())));
+
+    /// <summary>Makes an access code for the account. The answer holds the code, which is never shown again.</summary>
+    [HttpPost("{userId:guid}/access-codes")]
+    public Task<IActionResult> CreateAccessCode(Guid userId, [FromBody] CloudLoginAccessCodeRequest request) => AdminAsync(AdminPermissions.AccessCodesManage, async access =>
+    {
+        if (!Server.AccessCodesEnabled)
+            throw AdminException.Invalid("Access codes are not turned on for this deployment.");
+
+        await Service<AdminUserService>().GetDetailAsync(userId, Cancellation);
+        await Server.EnsureAccessCodesAllowedForAsync(userId);
+
+        IssuedAccessCode issued = await Service<AccessCodeService>()
+            .CreateAsync(userId, access.UserId, true, new AccessCodeRequest(request.Description, request.ExpiresOn, request.MaximumUses), Cancellation);
+
+        return Ok(new CloudLoginIssuedAccessCode { Code = issued.Code.ToContract(), Value = issued.Value });
+    });
+
+    [HttpPost("{userId:guid}/access-codes/{codeId}/revoke")]
+    public Task<IActionResult> RevokeAccessCode(Guid userId, string codeId, [FromBody] V3AdminRevokeRequest? request) =>
+        AdminAsync(AdminPermissions.AccessCodesManage, async access =>
+        {
+            await Service<AccessCodeService>().RevokeAsync(access.UserId, codeId, userId, request?.Reason, Cancellation);
+            return NoContent();
+        });
 
     [HttpDelete("{userId:guid}/passkeys/{credentialId}")]
     public Task<IActionResult> RevokePasskey(Guid userId, string credentialId) => AdminAsync(AdminPermissions.UsersManage, async access =>

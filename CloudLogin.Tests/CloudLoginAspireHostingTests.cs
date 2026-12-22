@@ -181,6 +181,7 @@ public sealed class CloudLoginAspireHostingTests
             [CloudLoginCoreContainers.AuditEvents] = CloudLoginCoreContainers.AuditEventsPartitionKey,
             [CloudLoginCoreContainers.Applications] = CloudLoginCoreContainers.ApplicationsPartitionKey,
             [CloudLoginCoreContainers.SecretKeys] = CloudLoginCoreContainers.SecretKeysPartitionKey,
+            [CloudLoginCoreContainers.AccessCodes] = CloudLoginCoreContainers.AccessCodesPartitionKey,
 
             // Declared even though only a deployment without Key Vault signing reads it. The server
             // cannot create a container itself - that is a control-plane call, and it runs on a
@@ -221,10 +222,10 @@ public sealed class CloudLoginAspireHostingTests
         AzureCosmosDBDatabaseResource database = Assert.Single(builder.Resources.OfType<AzureCosmosDBDatabaseResource>());
         Assert.Equal("LoginStaging", database.DatabaseName);
 
-        // The seven core containers, the two control-plane ones (Applications, Scopes) and the
+        // The seven core containers, the control-plane ones (Applications, secret keys, access codes) and the
         // signing-key fallback, which is declared even when unused because the server has no
         // control-plane rights to create it later.
-        Assert.Equal(10, builder.Resources.OfType<AzureCosmosDBContainerResource>().Count());
+        Assert.Equal(11, builder.Resources.OfType<AzureCosmosDBContainerResource>().Count());
     }
 
     [Fact]

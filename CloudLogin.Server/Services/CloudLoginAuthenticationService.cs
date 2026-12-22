@@ -272,9 +272,17 @@ public class CloudLoginAuthenticationService(IServiceProvider serviceProvider)
 
     private async Task<CloudUser> UpdateExistingUser(CloudUser user, ClaimsPrincipal principal, string providerName, string? providerIdentifier, string input, CloudLoginInputFormat formatValue, DateTimeOffset currentDateTime, ICloudLoginStore store)
     {
-        // Update user information with latest from provider, but never override existing non-empty values
-        user.FirstName = string.IsNullOrWhiteSpace(user.FirstName) ? (principal.FindFirst(ClaimTypes.GivenName)?.Value ?? user.FirstName) : user.FirstName;
-        user.LastName = string.IsNullOrWhiteSpace(user.LastName) ? (principal.FindFirst(ClaimTypes.Surname)?.Value ?? user.LastName) : user.LastName;
+        // Update user information with latest from provider, but never override a name the person has.
+        // The placeholder a nameless sign-in left behind is not one: the first provider that knows the name replaces it.
+        (string? providerFirstName, string? providerLastName) = ProviderNames(principal);
+
+        if (HasNoName(user) && providerFirstName is not null)
+        {
+            user.FirstName = providerFirstName;
+            user.LastName = providerLastName ?? user.LastName;
+        }
+        else if (string.IsNullOrWhiteSpace(user.LastName))
+            user.LastName = providerLastName ?? user.LastName;
 
         // Profile picture: only set when missing and not a user-uploaded custom picture
         if (string.IsNullOrWhiteSpace(user.ProfilePicture) && !user.IsCustomProfilePicture)
@@ -377,8 +385,9 @@ public class CloudLoginAuthenticationService(IServiceProvider serviceProvider)
             formattedInput = formattedInput.Trim().ToLowerInvariant();
         }
 
-        string firstName = principal.FindFirst(ClaimTypes.GivenName)?.Value ?? "User";
-        string lastName = principal.FindFirst(ClaimTypes.Surname)?.Value ?? "";
+        (string? providerFirstName, string? providerLastName) = ProviderNames(principal);
+        string firstName = providerFirstName ?? NamelessFirstName;
+        string lastName = providerLastName ?? "";
 
         string? providerPictureUrl = GetProfilePictureUrl(principal);
         string? storedPicture = null;
@@ -455,6 +464,38 @@ public class CloudLoginAuthenticationService(IServiceProvider serviceProvider)
 
         return (phoneNumber.CountryCode, phoneNumber.CountryCallingCode, phoneNumber.Number);
     }
+
+    /// <summary>What a sign-in that brings no name is called, until one that does comes along.</summary>
+    private const string NamelessFirstName = "User";
+
+    private static bool HasNoName(CloudUser user) =>
+        string.IsNullOrWhiteSpace(user.FirstName) || (user.FirstName == NamelessFirstName && string.IsNullOrWhiteSpace(user.LastName));
+
+    /// <summary>
+    /// The name a provider gives, from its given and family names, or else from the full name it
+    /// shows: some providers and accounts send only that.
+    /// </summary>
+    public static (string? FirstName, string? LastName) ProviderNames(ClaimsPrincipal principal)
+    {
+        string? first = ClaimValue(principal, ClaimTypes.GivenName, "given_name");
+        string? last = ClaimValue(principal, ClaimTypes.Surname, "family_name");
+
+        if (first is not null)
+            return (first, last);
+
+        string? full = ClaimValue(principal, ClaimTypes.Name, "name");
+
+        // An address is not a name: some providers put the email where the name goes.
+        if (full is null || full.Contains('@'))
+            return (null, last);
+
+        string[] parts = full.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        return parts is [string only] ? (only, last) : (parts[0], last ?? parts[1]);
+    }
+
+    private static string? ClaimValue(ClaimsPrincipal principal, params string[] types) =>
+        types.Select(type => principal.FindFirst(type)?.Value?.Trim()).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 
     private static string? GetProfilePictureUrl(ClaimsPrincipal principal)
     {

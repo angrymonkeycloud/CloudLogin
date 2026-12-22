@@ -54,6 +54,13 @@ public class CloudLoginWebConfiguration
     public List<ProviderConfiguration> Providers { get; set; } = [];
     public string? Title { get; set; }
     public string? BaseAddress { get; set; }
+
+    /// <summary>
+    /// Where the sign-in page is: <c>/</c> on the standalone login site. A website that embeds CloudLogin and keeps its own home
+    /// page at <c>/</c> names its sign-in page here, and a sign-in opened at the root - where other applications send people to an
+    /// authority - is sent on to it.
+    /// </summary>
+    public string LoginPath { get; set; } = "/";
     public TimeSpan LoginDuration { get; set; } = TimeSpan.FromDays(30);
     public List<CloudLoginLink> FooterLinks { get; set; } = [];
     public string? RedirectUri { get; set; }
@@ -136,6 +143,25 @@ public class CloudLoginWebConfiguration
     public CloudLoginWebConfiguration AddTestMode(bool isEnabled = true, string? label = null)
     {
         LoginTestProviders.TestModeConfiguration provider = new(isEnabled, label);
+
+        int existingIndex = Providers.FindIndex(existing =>
+            string.Equals(existing.Code, provider.Code, StringComparison.OrdinalIgnoreCase));
+
+        if (existingIndex < 0)
+            Providers.Add(provider);
+        else
+            Providers[existingIndex] = provider;
+
+        return this;
+    }
+
+    /// <summary>
+    /// Lets people sign in with an access code. Administrators make codes for any account from the admin console, and people make them
+    /// for their own account from the account page unless <paramref name="allowSelfService"/> is false.
+    /// </summary>
+    public CloudLoginWebConfiguration AddAccessCodes(string? label = null, bool allowSelfService = true, bool allowAdministrators = false)
+    {
+        LoginProviders.AccessCodeProviderConfiguration provider = new(label, allowSelfService, allowAdministrators);
 
         int existingIndex = Providers.FindIndex(existing =>
             string.Equals(existing.Code, provider.Code, StringComparison.OrdinalIgnoreCase));

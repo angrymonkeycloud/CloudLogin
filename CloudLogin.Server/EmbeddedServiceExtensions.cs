@@ -6,9 +6,11 @@ using AngryMonkey.CloudBlazor.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.RateLimiting;
+using System.Reflection;
 using System.Threading.RateLimiting;
 
 namespace Microsoft.Extensions.DependencyInjection;
@@ -69,7 +71,38 @@ public static partial class MvcServiceCollectionExtensions
         // same schema ownership as the standalone site, with or without an AppHost.
         services.AddCloudLoginStorageProvisioning();
 
+        // An embedded host is an authority like the standalone site: other applications sign in
+        // against it with the tokens it issues, once an AppHost or appsettings names it the issuer.
+        IConfigurationSection tokenConfiguration = builderConfiguration.GetSection("CloudLoginTokens");
+
+        if (!string.IsNullOrWhiteSpace(tokenConfiguration["Issuer"]))
+            services.AddCloudLoginTokenIssuer(tokenConfiguration);
+
+        // Other applications send people to an authority's root to sign in. A host whose own home page is there gets them on its
+        // sign-in page instead.
+        if (loginConfig.LoginPath.Trim('/').Length > 0)
+            services.AddTransient<IStartupFilter>(_ => new EmbeddedLoginPathStartupFilter(loginConfig.LoginPath));
+
         return services;
+    }
+
+    private sealed class EmbeddedLoginPathStartupFilter(string loginPath) : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (context, nextMiddleware) =>
+            {
+                if (HttpMethods.IsGet(context.Request.Method) && context.Request.Path == "/" && context.Request.Query.ContainsKey("referer"))
+                {
+                    context.Response.Redirect($"/{loginPath.Trim('/')}{context.Request.QueryString}");
+                    return;
+                }
+
+                await nextMiddleware();
+            });
+
+            next(app);
+        };
     }
 
     private static void ConfigureCloudWeb(IServiceCollection services, CloudLoginWebConfiguration loginConfig)
@@ -85,11 +118,14 @@ public static partial class MvcServiceCollectionExtensions
             if (string.IsNullOrEmpty(config.PageDefaults.Title))
                 config.PageDefaults.SetTitle("Login");
 
-            config.PageDefaults.AppendBundle(new CloudBundle()
-            {
-                Source = "AngryMonkey.CloudLogin.Components.styles.css",
-                MinOnRelease = false
-            });
+            // The host's own scoped-style bundle, which imports those of every component library it references - CloudLogin's
+            // and CloudComponents' among them. A component library has no bundle of its own at the root.
+            if (Assembly.GetEntryAssembly()?.GetName().Name is { } host)
+                config.PageDefaults.AppendBundle(new CloudBundle()
+                {
+                    Source = $"{host}.styles.css",
+                    MinOnRelease = false
+                });
 
             // Bridges navigator.credentials to the passkey endpoints on the account page's
             // Security tab. Not pre-minified, so release builds must not look for a .min.js
@@ -107,7 +143,9 @@ public static partial class MvcServiceCollectionExtensions
     private static void ConfigureAuthentication(IServiceCollection services, CloudLoginWebConfiguration loginConfig)
     {
         AuthenticationBuilder auth = services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-                            .AddCookie(options => ConfigureCookieAuth(options, loginConfig));
+                            .AddCookie(options => ConfigureCookieAuth(options, loginConfig))
+                            .AddScheme<AuthenticationSchemeOptions, ServiceKeyAuthenticationHandler>(
+                                ServiceKeyAuthenticationDefaults.AuthenticationScheme, null);
 
         new ProviderConfigurationService(loginConfig).ConfigureProviders(auth);
     }

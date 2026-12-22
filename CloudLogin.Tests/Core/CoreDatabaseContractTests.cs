@@ -438,6 +438,33 @@ public sealed class CoreDatabaseContractTests
         Assert.Equal(Now, (await fixture.SecretKeys.GetAllAsync()).Single(candidate => candidate.Id == key.Id).RevokedOn);
     }
 
+    [Theory, MemberData(nameof(Databases))]
+    public async Task Access_codes_are_created_once_replaced_guarded_and_listed_by_account(TestDatabases database)
+    {
+        IAccessCodeRepository codes = CoreDatabaseFixture.For(database).AccessCodes;
+        Guid owner = Guid.NewGuid();
+        Guid someoneElse = Guid.NewGuid();
+        string id = NewId()[..8].ToUpperInvariant();
+
+        AccessCodeDocument code = new() { Id = id, UserId = owner.ToString(), Description = "Store review", SecretHash = "hash", CreatedOn = Now, MaximumUses = 2 };
+        await codes.CreateAsync(code);
+        await codes.CreateAsync(new() { Id = NewId()[..8].ToUpperInvariant(), UserId = someoneElse.ToString(), Description = "Other", SecretHash = "hash", CreatedOn = Now });
+        await Assert.ThrowsAsync<CoreConflictException>(() => codes.CreateAsync(new() { Id = id, UserId = owner.ToString() }));
+
+        AccessCodeDocument read = (await codes.GetAsync(id))!;
+        Assert.Equal("Store review", read.Description);
+        Assert.Equal(2, read.MaximumUses);
+
+        AccessCodeDocument stale = (await codes.GetAsync(id))!;
+        read.UseCount = 1;
+        Assert.True(await codes.TryReplaceAsync(read));
+        stale.UseCount = 5;
+        Assert.False(await codes.TryReplaceAsync(stale));
+
+        AccessCodeDocument listed = Assert.Single(await codes.GetForUserAsync(owner));
+        Assert.Equal(1, listed.UseCount);
+    }
+
     // ── Builders ─────────────────────────────────────────────────────────────
 
     private static UserDocument User(string firstName, string lastName, string? id = null, DateTimeOffset? createdOn = null) =>

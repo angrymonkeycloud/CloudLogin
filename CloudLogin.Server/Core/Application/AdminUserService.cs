@@ -63,6 +63,48 @@ public sealed class AdminUserService(
                 .Select(credential => new LinkedIdentityView(credential.Id, credential.ProviderCode, credential.ProviderEmail, credential.ProviderEmailIsVerified, credential.CreatedOn))]);
     }
 
+    public const int MaximumNameLength = 50;
+
+    /// <summary>
+    /// Makes an account with a name and nothing else: no address, no password, no provider. It signs in only with the access
+    /// codes an administrator gives it, which suits store reviewers and testers who should not need an email account.
+    /// </summary>
+    public async Task<AdminUserSummary> CreateAccountAsync(Guid actorUserId, string? firstName, string? lastName, CancellationToken cancellationToken = default)
+    {
+        string first = firstName?.Trim() ?? string.Empty;
+        string? last = string.IsNullOrWhiteSpace(lastName) ? null : lastName.Trim();
+
+        if (first.Length == 0)
+            throw AdminException.Invalid("Give the account a first name.");
+
+        if (first.Length > MaximumNameLength || last?.Length > MaximumNameLength)
+            throw AdminException.Invalid($"Names can be at most {MaximumNameLength} characters.");
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Guid userId = Guid.NewGuid();
+
+        UserDocument user = new()
+        {
+            Id = userId.ToString(),
+            FirstName = first,
+            LastName = last,
+            State = UserStates.Active,
+            CreatedOn = now,
+            UpdatedOn = now
+        };
+
+        await users.CreateAsync(user, cancellationToken);
+
+        await audit.LogAsync(new AuditEntry
+        {
+            EventType = AuditEventTypes.UserCreatedByAdministrator,
+            UserId = userId,
+            ActorUserId = actorUserId
+        }, cancellationToken);
+
+        return ToSummary(user);
+    }
+
     /// <summary>
     /// Disables or re-enables an account. Disabling ends every session at once and rotates the
     /// security stamp, so nothing already issued keeps working; re-enabling restores the ability to

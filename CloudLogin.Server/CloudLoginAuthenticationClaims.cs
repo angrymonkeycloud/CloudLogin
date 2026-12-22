@@ -7,6 +7,9 @@ public static class CloudLoginAuthenticationClaims
     public const string SecurityStamp = "cloudlogin:security_stamp";
     public const string AuthenticationMethod = "cloudlogin:authentication_method";
 
+    /// <summary>The address of the signed-in person's profile picture, when they have one.</summary>
+    public const string Picture = "picture";
+
     /// <summary>
     /// The session family that represents this browser's sign-in in the <c>Sessions</c> container
     /// - the row the account page shows as "this device". Its session id travels as
@@ -69,6 +72,10 @@ public static class CloudLoginAuthenticationClaims
 
         if (markAsLocal)
             claims.Add(new Claim(ClaimTypes.Hash, "CloudLogin"));
+
+        // The picture travels with the sign-in, so a site can show who is signed in without asking for the account.
+        if (Uri.TryCreate(user.ProfilePicture, UriKind.Absolute, out Uri? picture) && picture.Scheme == Uri.UriSchemeHttps)
+            claims.Add(new Claim(Picture, picture.AbsoluteUri));
 
         string? email = user.PrimaryEmailAddress?.Input;
         if (!string.IsNullOrWhiteSpace(email))

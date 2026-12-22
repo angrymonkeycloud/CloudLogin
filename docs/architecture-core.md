@@ -60,7 +60,7 @@ The blob container carries a hyphen and the tables do not, because Azure's namin
 
 ## The Cosmos containers
 
-Seven core containers, plus two for the admin control plane (`Applications` and `SecretKeys`, described in [admin-portal.md](admin-portal.md)). The `Scopes` container of earlier versions is no longer used.
+Seven core containers, plus three for the admin control plane (`Applications` and `SecretKeys`, described in [admin-portal.md](admin-portal.md), and `AccessCodes`, described in [access-codes.md](access-codes.md)). The `Scopes` container of earlier versions is no longer used.
 
 | Container | Partition key | TTL | Holds |
 | --- | --- | --- | --- |
@@ -73,6 +73,7 @@ Seven core containers, plus two for the admin control plane (`Applications` and 
 | `AuditEvents` | `/partitionKey` | `-1` | Append-only security events, partitioned `{realm}|{subject}|{yyyyMM}` (events about an application alone use `app:{clientId}` as the subject) |
 | `Applications` | `/id` | none | Applications as observed: kind, origins seen, announced back-channel logout URL, first and last seen, last secret key used, blocked or not. Created on first use, never configured |
 | `SecretKeys` | `/id` | none | Secret keys created in the admin, and records of deployment keys once used or revoked: label, SHA-256 hash and, for admin keys, a short prefix (never the secret), expiry, last use, revocation |
+| `AccessCodes` | `/id` | none | Access codes: the account, description, SHA-256 hash (never the code), expiry, sign-in limit and count, last use, revocation |
 
 Container names and partition key paths are fixed (`CloudLoginCoreContainers`); provisioning happens automatically on first use (`CosmosCoreDatabase`), or up front through `ProvisionAllAsync`.
 
@@ -95,7 +96,7 @@ Every container that can hold an expiring document is provisioned with `DefaultT
 | `LoginSessions` | Refresh-token families and their generations |
 | `LoginRequests` | Login handoffs, device requests and sign-in transactions |
 | `LoginAuditEvents` | Security events |
-| `LoginApplications`, `LoginSecretKeys`, `LoginSigningKeys` | The control plane, and the token signing keys unless they are in Key Vault |
+| `LoginApplications`, `LoginSecretKeys`, `LoginAccessCodes`, `LoginSigningKeys` | The control plane, access codes, and the token signing keys unless they are in Key Vault |
 | `LoginLookups` | Finds a record by a value other than its key: a session by its token, a membership by its user |
 
 The names are fixed (`CloudLoginCoreTables`) and take the realm's suffix as `LoginIdentityKeys` does. Each row holds the same JSON document Cosmos would.

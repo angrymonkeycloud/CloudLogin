@@ -128,6 +128,7 @@ public partial class CloudLoginServer
                 .OrderByDescending(p => p.CreatedOn)
                 .Select(CloudLoginWebAuthnService.ToSummary)],
             ConnectedProviders = connected,
+            AccessCodesAvailable = await AccessCodeSelfServiceAvailableForAsync(user.Id),
             AvailableProviders = [.. configured.Where(definition =>
                 definition.IsExternal &&
                 !connected.Any(c => c.Code.Equals(definition.Code, StringComparison.OrdinalIgnoreCase)))]

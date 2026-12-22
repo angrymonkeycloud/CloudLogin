@@ -54,6 +54,7 @@ internal static class CloudLoginConfigurationProjection
             "twitter" => "Twitter",
             "whatsapp" => "WhatsApp",
             "testmode" => "TestMode",
+            "accesscode" => "AccessCode",
             _ => provider.Code
         };
 

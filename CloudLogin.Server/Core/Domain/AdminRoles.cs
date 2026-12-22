@@ -40,6 +40,7 @@ public static class AdminPermissions
     public const string ApplicationsManage = "applications.manage";
     public const string SecretKeysManage = "secretkeys.manage";
     public const string SecretKeysRevoke = "secretkeys.revoke";
+    public const string AccessCodesManage = "accesscodes.manage";
 
 
     public const string KeysRead = "keys.read";
@@ -56,7 +57,7 @@ public static class AdminPermissions
     public static IReadOnlyList<string> All { get; } =
     [
         DashboardRead, UsersRead, UsersManage, SessionsRead, SessionsRevoke,
-        ApplicationsRead, ApplicationsManage, SecretKeysManage, SecretKeysRevoke,
+        ApplicationsRead, ApplicationsManage, SecretKeysManage, SecretKeysRevoke, AccessCodesManage,
         KeysRead, KeysManage, ProvidersRead, ProvidersManage,
         AuditRead, AdministratorsRead, AdministratorsManage
     ];
@@ -79,7 +80,7 @@ public static class AdminRolePolicy
         AdminRoles.UserAdministrator =>
         [
             AdminPermissions.DashboardRead, AdminPermissions.UsersRead, AdminPermissions.UsersManage,
-            AdminPermissions.SessionsRead, AdminPermissions.SessionsRevoke
+            AdminPermissions.SessionsRead, AdminPermissions.SessionsRevoke, AdminPermissions.AccessCodesManage
         ],
 
         AdminRoles.ApplicationAdministrator =>

@@ -361,3 +361,16 @@
     align-items: center;
   }
 }
+.access-code-issued {
+  margin-bottom: 8px;
+}
+.access-code-value {
+  align-self: flex-start;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  user-select: all;
+}
+.entry-row._inactive {
+  opacity: 0.6;
+}

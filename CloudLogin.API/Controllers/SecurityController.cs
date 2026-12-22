@@ -105,6 +105,57 @@ public class SecurityController(CloudLoginWebConfiguration configuration, ICloud
         }
     }
 
+    /// <summary>The signed-in user's own access codes. Never the codes themselves.</summary>
+    [HttpGet("/api/access-codes")]
+    public async Task<ActionResult<List<CloudLoginAccessCode>>> AccessCodes()
+    {
+        try
+        {
+            return Ok(await _server.GetMyAccessCodes());
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
+        }
+    }
+
+    /// <summary>Makes an access code for the signed-in user's own account. The answer holds the code, which is never shown again.</summary>
+    [HttpPost("/api/access-codes")]
+    [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]
+    public async Task<ActionResult<CloudLoginIssuedAccessCode>> CreateAccessCode([FromBody] CloudLoginAccessCodeRequest request)
+    {
+        try
+        {
+            return Ok(await _server.CreateMyAccessCode(request));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return NotFound(exception.Message);
+        }
+        catch (Server.Core.Application.AdminException exception)
+        {
+            return exception.Kind == Server.Core.Application.AdminErrorKinds.Conflict ? Conflict(exception.Message) : BadRequest(exception.Message);
+        }
+    }
+
+    /// <summary>Stops one of the signed-in user's own access codes working. 404 for a code that is not theirs.</summary>
+    [HttpDelete("/api/access-codes/{codeId}")]
+    public async Task<ActionResult> RevokeAccessCode(string codeId)
+    {
+        try
+        {
+            return await _server.RevokeMyAccessCode(codeId) ? Ok() : NotFound();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
+        }
+    }
+
     [HttpPost("Password")]
     [HttpPost("/api/security/password")]
     [EnableRateLimiting(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy)]

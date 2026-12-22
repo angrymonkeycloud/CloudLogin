@@ -59,3 +59,17 @@ public sealed class AuditEventQuery
 
 /// <summary>One provider's linked-identity count.</summary>
 public sealed record ProviderIdentityCount(string ProviderCode, int Count);
+
+/// <summary>Persistence for the <c>AccessCodes</c> container. The code id is the document id.</summary>
+public interface IAccessCodeRepository
+{
+    Task<AccessCodeDocument?> GetAsync(string id, CancellationToken cancellationToken = default);
+
+    Task<List<AccessCodeDocument>> GetForUserAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Create-only. Throws <see cref="CoreConflictException"/> when the id exists.</summary>
+    Task CreateAsync(AccessCodeDocument code, CancellationToken cancellationToken = default);
+
+    /// <summary>Like a guarded replace, but reports a lost race as <see langword="false"/>.</summary>
+    Task<bool> TryReplaceAsync(AccessCodeDocument code, CancellationToken cancellationToken = default);
+}

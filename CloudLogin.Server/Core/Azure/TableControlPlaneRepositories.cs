@@ -40,6 +40,31 @@ public sealed class TableSecretKeyRepository(TableCoreDatabase database) : ISecr
     public Task<bool> TryReplaceAsync(SecretKeyDocument key, CancellationToken cancellationToken = default) => _keys.TryReplaceAsync(key, cancellationToken);
 }
 
+/// <summary>Access codes in the <c>LoginAccessCodes</c> table, one partition each, with the owner in a column so a person's codes can be listed.</summary>
+public sealed class TableAccessCodeRepository(TableCoreDatabase database) : IAccessCodeRepository
+{
+    private const string Row = "code";
+    private const string UserIdColumn = nameof(AccessCodeDocument.UserId);
+
+    private readonly TableDocuments<AccessCodeDocument> _codes = new(database, CloudLoginCoreTables.AccessCodes, code => (code.Id, Row), (code, row) => row[UserIdColumn] = code.UserId);
+
+    public Task<AccessCodeDocument?> GetAsync(string id, CancellationToken cancellationToken = default) => _codes.GetAsync(id, Row, cancellationToken);
+
+    public async Task<List<AccessCodeDocument>> GetForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        List<AccessCodeDocument> codes = [];
+
+        await foreach (AccessCodeDocument code in _codes.QueryAsync(TableClient.CreateQueryFilter($"UserId eq {userId.ToString()}"), cancellationToken))
+            codes.Add(code);
+
+        return codes;
+    }
+
+    public Task CreateAsync(AccessCodeDocument code, CancellationToken cancellationToken = default) => _codes.CreateAsync(code, cancellationToken);
+
+    public Task<bool> TryReplaceAsync(AccessCodeDocument code, CancellationToken cancellationToken = default) => _codes.TryReplaceAsync(code, cancellationToken);
+}
+
 /// <summary>Signing keys in the <c>LoginSigningKeys</c> table. Data Protection wraps their private half before it gets here.</summary>
 public sealed class TableSigningKeyRepository(TableCoreDatabase database) : ISigningKeyRepository
 {

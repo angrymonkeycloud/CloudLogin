@@ -26,6 +26,7 @@ public enum ProcessStep
     RegistrationPasswordVerification, // Step 4b: Password+Code registration verification
     TestMode,           // Test mode: list existing test users + create new
     TestModeCreate,     // Test mode: fill name details for a new test user
+    AccessCode,         // Sign in with an access code
 }
 
 public enum AuthenticationProcess

@@ -22,6 +22,10 @@ public static class AuditEventTypes
     public const string SecretKeyCreated = "SecretKey.Created";
     public const string SecretKeyRevoked = "SecretKey.Revoked";
 
+    public const string AccessCodeCreated = "AccessCode.Created";
+    public const string AccessCodeRevoked = "AccessCode.Revoked";
+    public const string AccessCodeUsed = "AccessCode.Used";
+
     public const string ClientAuthenticated = "Client.Authenticated";
     public const string ClientAuthenticationFailed = "Client.AuthenticationFailed";
     public const string TokenIssued = "Token.Issued";
@@ -38,6 +42,7 @@ public static class AuditEventTypes
     public const string SessionsRevokedForApplication = "Session.RevokedForApplication";
     public const string UserSignedOutEverywhere = "User.SignedOutEverywhere";
 
+    public const string UserCreatedByAdministrator = "User.CreatedByAdministrator";
     public const string UserDisabled = "User.Disabled";
     public const string UserEnabled = "User.Enabled";
     public const string DeviceRevoked = "Device.RevokedByAdmin";

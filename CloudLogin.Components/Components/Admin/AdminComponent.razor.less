@@ -439,6 +439,7 @@
         font-weight: 600;
         background: @surface-alt;
         color: @text-soft;
+        white-space: nowrap;
 
         &--ok {
             background: @success-alt-soft;
@@ -590,6 +591,10 @@
             font-size: .85rem;
             font-weight: 600;
             color: @label;
+
+            .console-input {
+                flex: none;
+            }
         }
 
         fieldset {

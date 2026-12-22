@@ -24,7 +24,8 @@ public sealed class AuthorizeController(
     IClientDirectory clients,
     AuthorizationTransactionService transactions,
     CloudLoginTokenService tokens,
-    IOptions<CloudLoginTokenOptions> options) : ControllerBase
+    IOptions<CloudLoginTokenOptions> options,
+    CloudLoginWebConfiguration? configuration = null) : ControllerBase
 {
     /// <summary>A website with a backend opens a sign-in with its secret key, for wherever it runs. Nothing about it is registered.</summary>
     [HttpPost("Begin")]
@@ -130,7 +131,7 @@ public sealed class AuthorizeController(
     private static bool SameOrigin(string? first, string? second) =>
         ClientIds.IsBackendUrl(first, out Uri? a) && Uri.TryCreate(second, UriKind.Absolute, out Uri? b) && ClientIds.Origin(a!) == ClientIds.Origin(b);
 
-    private string LoginUrl(AuthorizationTransaction transaction) => $"{options.Value.Issuer.TrimEnd('/')}/?referer={Uri.EscapeDataString(transaction.Reference)}";
+    private string LoginUrl(AuthorizationTransaction transaction) => $"{options.Value.Issuer.TrimEnd('/')}/{(configuration?.LoginPath ?? "/").Trim('/')}?referer={Uri.EscapeDataString(transaction.Reference)}";
 
     private IActionResult TransactionResponse(AuthorizationTransaction transaction)
     {

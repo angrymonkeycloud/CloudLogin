@@ -1,14 +1,15 @@
 using AngryMonkey.CloudLogin.Server;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using System.Security.Claims;
 
 namespace AngryMonkey.CloudLogin.Tests;
 
 /// <summary>
-/// A provider sign-in names the account from what the provider says. An account that a nameless
-/// sign-in called "User" takes the real name the next time a provider brings one, and the picture
-/// travels with the sign-in so the site can show who is signed in.
+/// A provider sign-in names the account from what the provider says. A sign-in without a name leaves
+/// the account without one, and the login page asks for it; the "User" it used to be called counts as
+/// none. The picture travels with the sign-in so the site can show who is signed in.
 /// </summary>
 public class ProviderNameTests
 {
@@ -47,6 +48,68 @@ public class ProviderNameTests
         Assert.Equal(("Sara", "Khoury"), (user.FirstName, user.LastName));
         Assert.Equal("Sara Khoury", signedIn.Identity?.Name);
         Assert.Equal("https://lh3.googleusercontent.com/a/sara", signedIn.FindFirstValue(CloudLoginAuthenticationClaims.Picture));
+    }
+
+    [Fact]
+    public async Task A_new_account_without_a_name_is_not_called_anything()
+    {
+        (LoginTestFixture fixture, CloudLoginAuthenticationService service, HttpContext context) = Create();
+
+        await service.HandleSignIn(Google("sara@example.com"), context);
+
+        CloudUser user = Assert.Single(fixture.Store.Users.Values);
+        Assert.Null(user.DisplayName);
+        Assert.True(CloudLoginDisplayName.IsMissing(user.FirstName, user.LastName));
+    }
+
+    [Theory]
+    [InlineData(null, null, true)]
+    [InlineData("", " ", true)]
+    [InlineData("User", "", true)]
+    [InlineData("User", "Khoury", false)]
+    [InlineData("Sara", null, false)]
+    [InlineData(null, "Khoury", false)]
+    public void Only_nothing_and_the_old_placeholder_are_a_missing_name(string? first, string? last, bool isMissing) =>
+        Assert.Equal(isMissing, CloudLoginDisplayName.IsMissing(first, last));
+
+    [Theory]
+    [InlineData("User", "", "https://login.example/login?referer=%2Fcheckout")]
+    [InlineData("Sara", "Khoury", "/checkout?")]
+    public async Task A_provider_sign_in_stops_at_the_login_page_only_for_a_missing_name(string first, string last, string next)
+    {
+        LoginTestFixture fixture = new();
+        fixture.Configuration.LoginPath = "/login";
+        CloudUser user = LoginTestFixture.CreateUser("sara@example.com");
+        (user.FirstName, user.LastName) = (first, last);
+        fixture.Store.Users[user.Id] = user;
+        fixture.HttpContext.User = Google("sara@example.com");
+        fixture.HttpContext.Request.QueryString = new("?referer=%2Fcheckout");
+
+        RedirectResult result = Assert.IsType<RedirectResult>(await fixture.Server.LoginResult(false, true));
+
+        Assert.StartsWith(next, result.Url.Replace(":443", ""));
+        Assert.Equal(user.Id.ToString(), fixture.Authentication.SignedInPrincipal?.FindFirstValue(ClaimTypes.NameIdentifier));
+    }
+
+    /// <summary>Every page that greets someone reads the name from their cookie, so a new name has to reach it.</summary>
+    [Theory]
+    [InlineData(true, "Sara", 1)]
+    [InlineData(true, "Test", 0)]
+    [InlineData(false, "Sara", 0)]
+    public async Task A_changed_name_renews_the_cookie_it_is_read_from(bool hasCookie, string firstName, int renewals)
+    {
+        LoginTestFixture fixture = new();
+        CloudUser user = LoginTestFixture.CreateUser("sara@example.com");
+        fixture.Store.Users[user.Id] = user;
+        fixture.HttpContext.User = new(new ClaimsIdentity([new(ClaimTypes.NameIdentifier, user.Id.ToString()), new(ClaimTypes.Name, "Test Person"),
+            new(ClaimTypes.GivenName, "Test"), new(ClaimTypes.Surname, "Person")], "CloudLogin"));
+        fixture.Authentication.HasCookie = hasCookie;
+
+        user.FirstName = firstName;
+        await fixture.Server.UpdateUser(user);
+
+        Assert.Equal(renewals, fixture.Authentication.SignInCount);
+        Assert.Equal(renewals == 0 ? "Test Person" : "Sara Person", fixture.HttpContext.User.Identity?.Name);
     }
 
     [Fact]

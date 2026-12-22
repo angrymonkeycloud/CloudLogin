@@ -176,7 +176,7 @@ public partial class AuthController(
         List<Claim> claims =
         [
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new(ClaimTypes.Name, user.DisplayName ?? user.FirstName ?? "User"),
+            new(ClaimTypes.Name, user.DisplayName ?? user.PrimaryEmailAddress?.Input ?? ""),
             new(ClaimTypes.Email, user.PrimaryEmailAddress?.Input ?? ""),
             new(CloudLoginSessionClaims.IssuedAt, (tokens.IssuedAtUnixMs ?? now.ToUnixTimeMilliseconds()).ToString())
         ];

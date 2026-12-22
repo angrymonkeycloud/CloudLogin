@@ -87,6 +87,14 @@
                     <div class="login-form-resend">
                         <button class="amc-cloudlogin-button" @onclick="OnNewCodeClicked">Resend code</button>
                     </div>
+                    @JunkHint
+                </div>
+
+                <div class="login-form-verify">
+                    <button class="amc-cloudlogin-button _solid @(string.IsNullOrEmpty(VerificationValue) ? "--disable" : "")" @onclick="OnVerifyClicked">
+                        <span>Sign in</span>
+                        <AngryMonkey.CloudComponents.Icons.LoadingButton />
+                    </button>
                 </div>
             </div>
         }
@@ -101,6 +109,7 @@
                     <div class="login-form-resend">
                         <button class="amc-cloudlogin-button" @onclick="OnNewCodeClicked">Resend code</button>
                     </div>
+                    @JunkHint
                 </div>
                 <div class="login-form-input">
                     <div class="amc-cloudlogin-input">
@@ -206,7 +215,7 @@
         else if (Auth.CurrentStep == ProcessStep.RegistrationInput)
         {
             <div class="login-form _center">
-                <AngryMonkey.CloudLogin.Components.Login.MainInput AllowEmailInput="true" AllowPhoneInput="@PhoneNumberEnabled" AllowUsernameInput="false" Value="@InputValue" ValueChanged="OnInputChanged" />
+                <AngryMonkey.CloudLogin.Components.Login.MainInput AllowEmailInput="true" AllowPhoneInput="@PhoneNumberEnabled" AllowUsernameInput="false" Value="@InputValue" ValueChanged="OnInputChanged" OnKeyDown="OnInputKeyPressed" />
 
                 @if (!string.IsNullOrEmpty(InputValue))
                 {
@@ -278,6 +287,7 @@
                     <div class="login-form-resend">
                         <button class="amc-cloudlogin-button" @onclick="OnNewCodeClicked">Resend code</button>
                     </div>
+                    @JunkHint
                 </div>
 
                 <div class="login-form-verify">
@@ -301,6 +311,7 @@
                         <div class="login-form-resend">
                             <button class="amc-cloudlogin-button" @onclick="OnNewCodeClicked">Resend code</button>
                         </div>
+                        @JunkHint
                     </div>
                 }
                 <div class="login-form-input">
@@ -392,6 +403,28 @@
                 <button class="amc-cloudlogin-button" @onclick="() => Auth.SwitchStep(ProcessStep.InputValue)">Back</button>
             </div>
         }
+        else if (Auth.CurrentStep == ProcessStep.Name)
+        {
+            <div class="login-form _center">
+                <div class="login-form-register">
+                    <div class="amc-cloudlogin-input">
+                        <label for="firstName">First Name</label>
+                        <input @onkeydown="OnInputKeyPressed" autofocus type="text" id="firstName" autocomplete="given-name" maxlength="50" class="@(!string.IsNullOrEmpty(FirstName) ? "active" : "")" @bind-value="FirstName" @bind-value:event="oninput" spellcheck="false" />
+                    </div>
+                    <div class="amc-cloudlogin-input">
+                        <label for="lastName">Last Name</label>
+                        <input @onkeydown="OnInputKeyPressed" type="text" id="lastName" autocomplete="family-name" maxlength="50" class="@(!string.IsNullOrEmpty(LastName) ? "active" : "")" @bind-value="LastName" @bind-value:event="oninput" spellcheck="false" />
+                    </div>
+                </div>
+
+                <div class="login-form-finish">
+                    <button class="amc-cloudlogin-button _solid @(string.IsNullOrWhiteSpace(FirstName) || string.IsNullOrWhiteSpace(LastName) || Auth.IsLoading ? "--disable" : "")" @onclick="OnNameNextClicked">
+                        <span>Continue</span>
+                        <AngryMonkey.CloudComponents.Icons.LoadingButton />
+                    </button>
+                </div>
+            </div>
+        }
         else if (Auth.CurrentStep == ProcessStep.TestModeCreate)
         {
             <div class="login-form _center">
@@ -422,7 +455,7 @@
 
                 @if (InputRequired)
                 {
-                    <AngryMonkey.CloudLogin.Components.Login.MainInput AllowEmailInput="true" AllowPhoneInput="@PhoneNumberEnabled" AllowUsernameInput="false" Value="@InputValue" ValueChanged="OnInputChanged" />
+                    <AngryMonkey.CloudLogin.Components.Login.MainInput AllowEmailInput="true" AllowPhoneInput="@PhoneNumberEnabled" AllowUsernameInput="false" Value="@InputValue" ValueChanged="OnInputChanged" OnKeyDown="OnInputKeyPressed" />
 
                     @if (!string.IsNullOrEmpty(InputValue))
                     {
@@ -484,6 +517,9 @@
 </div>
 
 @code {
+    // A code sent to a phone has no junk folder.
+    private RenderFragment? JunkHint => InputValueFormat == CloudLoginInputFormat.EmailAddress ? @<JunkMailHint /> : null;
+
     private RenderFragment KeepSignedInOption => @<div class="amc-cloudlogin-keppsignedin">
         <input type="checkbox" id="keepme" @bind="KeepMeSignedIn">
         <label for="keepme">Keep me signed in</label>

@@ -27,6 +27,7 @@ public enum ProcessStep
     TestMode,           // Test mode: list existing test users + create new
     TestModeCreate,     // Test mode: fill name details for a new test user
     AccessCode,         // Sign in with an access code
+    Name,               // Signed in, but the account has no name yet
 }
 
 public enum AuthenticationProcess

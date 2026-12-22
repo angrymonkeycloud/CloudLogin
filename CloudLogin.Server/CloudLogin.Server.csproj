@@ -39,6 +39,9 @@
 		<PackageReference Include="Microsoft.Azure.Cosmos" Version="3.64.0" />
 		<PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />
         <PackageReference Include="Microsoft.IdentityModel.Validators" Version="8.23.0" />
+		<!-- Microsoft.IdentityModel.Tokens brings 10.0.2, which has a known vulnerability (GHSA-jhxf-6qff-p2jg); this is the fixed one.
+		     Remove it once IdentityModel asks for 10.0.16 or later. -->
+		<PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
 		<PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
 		<PackageReference Include="Microsoft.Graph" Version="6.10.0" />
 		<PackageReference Include="Microsoft.Kiota.Abstractions" Version="2.2.0" />

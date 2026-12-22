@@ -1,0 +1,28 @@
+@import (reference) "../Src/css/theme.less";
+
+.junk-hint {
+    width: 100%;
+    color: @login-ink-soft;
+    font-size: .85rem;
+    line-height: 1.5;
+    text-align: start;
+
+    p { margin: 0; }
+
+    summary {
+        width: fit-content;
+        padding-block: 4px;
+        color: @login-ink;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        cursor: pointer;
+    }
+
+    ul {
+        display: grid;
+        gap: 6px;
+        margin: 8px 0;
+        padding-inline-start: 18px;
+        list-style: disc;
+    }
+}

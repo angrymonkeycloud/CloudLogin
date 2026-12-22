@@ -101,6 +101,13 @@ else
         {
             CurrentUser = await cloudLogin.CurrentUser();
 
+            // Signed in without a name: the login page asks for it, then goes on to where they were going.
+            if (!IsMobileApp && CurrentUser is not null && CloudLoginDisplayName.IsMissing(CurrentUser.FirstName, CurrentUser.LastName))
+            {
+                IsAuthorized = false;
+                return;
+            }
+
             // Handle redirect logic for authenticated users
             await HandleAuthenticatedUserRedirect();
             return;

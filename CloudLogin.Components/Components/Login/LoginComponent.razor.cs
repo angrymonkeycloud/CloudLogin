@@ -159,6 +159,10 @@ public partial class LoginComponent : IDisposable
     {
         if (await cloudLogin.IsAuthenticated())
         {
+            // Back from a provider that gave no name.
+            if (await AsksForNameAsync())
+                return;
+
             navigationManager.NavigateTo("/", true);
             return;
         }
@@ -353,6 +357,9 @@ public partial class LoginComponent : IDisposable
         {
             await RefreshVerificationCode(InputValue, CloudLoginVerificationPurposes.SignIn);
             await Auth.SwitchStep(ProcessStep.CodeVerification);
+
+            // While loading, the code step takes no Enter and no Resend, so it could not be left.
+            EndLoading();
         }
         else ProviderSignInChallenge(provider.Code);
     }
@@ -727,31 +734,37 @@ public partial class LoginComponent : IDisposable
         if (Auth.IsLoading)
             return;
 
+        // The step the key was pressed in: moving on to the next one must not answer that one too.
+        ProcessStep step = Auth.CurrentStep;
+
         switch (args.Key)
         {
             case "Enter":
-                if (Auth.CurrentStep == ProcessStep.InputValue)
+                if (step == ProcessStep.InputValue)
                     if (InputValueFormat == CloudLoginInputFormat.EmailAddress || InputValueFormat == CloudLoginInputFormat.PhoneNumber)
                         await OnInputNextClicked();
 
-                if (Auth.CurrentStep == ProcessStep.RegistrationInput)
+                if (step == ProcessStep.RegistrationInput)
                     if (InputValueFormat == CloudLoginInputFormat.EmailAddress || InputValueFormat == CloudLoginInputFormat.PhoneNumber)
                         await OnRegistrationInputNextClicked();
 
-                if (Auth.CurrentStep == ProcessStep.RegistrationDetails)
+                if (step == ProcessStep.RegistrationDetails)
                     if (!string.IsNullOrEmpty(FirstName) && !string.IsNullOrEmpty(LastName))
                         await OnRegistrationDetailsNextClicked();
 
-                if (Auth.CurrentStep == ProcessStep.CodeVerification)
+                if (step == ProcessStep.CodeVerification)
                     await OnVerifyClicked();
 
-                if (Auth.CurrentStep == ProcessStep.RegistrationCodeVerification)
+                if (step == ProcessStep.RegistrationCodeVerification)
                     await OnRegistrationCodeVerifyClicked();
 
-                if (Auth.CurrentStep == ProcessStep.RegistrationPasswordVerification)
+                if (step == ProcessStep.RegistrationPasswordVerification)
                     await OnRegistrationPasswordVerifyClicked();
 
-                if (Auth.CurrentStep == ProcessStep.Registration)
+                if (step == ProcessStep.Name)
+                    await OnNameNextClicked();
+
+                if (step == ProcessStep.Registration)
                     if (!string.IsNullOrEmpty(FirstName) && !string.IsNullOrEmpty(LastName))
                         await OnRegisterClicked();
 
@@ -787,6 +800,7 @@ public partial class LoginComponent : IDisposable
 
             case ProcessStep.Registration:
             case ProcessStep.RegistrationDetails:
+            case ProcessStep.Name:
                 FirstName = string.Empty;
                 LastName = string.Empty;
                 break;
@@ -810,6 +824,9 @@ public partial class LoginComponent : IDisposable
     /// </summary>
     private async Task NavigateToRefererAsync()
     {
+        if (await AsksForNameAsync())
+            return;
+
         string? target = Referer ?? ReferredUrl ?? RedirectUri;
 
         if (!string.IsNullOrWhiteSpace(target))
@@ -818,6 +835,59 @@ public partial class LoginComponent : IDisposable
         target = await cloudLogin.CompleteLoginRedirect(target);
 
         navigationManager.NavigateTo(target, forceLoad: true);
+    }
+
+    /// <summary>
+    /// Shows the name step when the person who just signed in has no name yet, however they signed in. The sign-in is completed
+    /// once they gave it.
+    /// </summary>
+    private async Task<bool> AsksForNameAsync()
+    {
+        if (await cloudLogin.CurrentUser() is not { } user || !CloudLoginDisplayName.IsMissing(user.FirstName, user.LastName))
+            return false;
+
+        Auth.OnStateChanged -= StateHasChanged;
+        Auth.OnStateChanged += StateHasChanged;
+        FirstName = LastName = string.Empty;
+        Auth.Input = null; // Nothing to go back to: they are signed in.
+        Auth.EndLoading();
+        await Auth.SwitchStep(ProcessStep.Name);
+
+        return true;
+    }
+
+    private async Task OnNameNextClicked()
+    {
+        if (Auth.IsLoading || string.IsNullOrWhiteSpace(FirstName) || string.IsNullOrWhiteSpace(LastName))
+            return;
+
+        Auth.Errors.Clear();
+        Auth.StartLoading();
+
+        try
+        {
+            if (await cloudLogin.CurrentUser() is { } user)
+            {
+                user.FirstName = FirstName.Trim();
+                user.LastName = LastName.Trim();
+                await cloudLogin.UpdateUser(user);
+
+                // Read back, because a refused update does not say so.
+                if (await cloudLogin.CurrentUser() is { } saved && saved.FirstName == user.FirstName && saved.LastName == user.LastName)
+                {
+                    await NavigateToRefererAsync();
+                    return;
+                }
+            }
+
+            Auth.Errors.Add("Your name could not be saved. Please try again.");
+        }
+        catch
+        {
+            Auth.Errors.Add("Your name could not be saved. Please try again.");
+        }
+
+        Auth.EndLoading();
     }
 
     private async Task OnEmailPasswordLoginClicked()

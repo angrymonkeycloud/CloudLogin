@@ -195,6 +195,12 @@ namespace AngryMonkey.CloudLogin.Services
                     DisplayInputValue = false;
                     break;
 
+                case ProcessStep.Name:
+                    Title = "What's your name?";
+                    Subtitle = "Add your first and last name to finish.";
+                    DisplayInputValue = false;
+                    break;
+
                 case ProcessStep.TestModeCreate:
                     Title = "New Test Account";
                     Subtitle = "Enter a name for the test user";

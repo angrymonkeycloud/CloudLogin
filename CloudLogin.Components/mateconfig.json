@@ -1,6 +1,11 @@
 {
   "files": [
     {
+      "input": "Components/JunkMailHint.razor.less",
+      "output": "Components/JunkMailHint.razor.css",
+      "minify": false
+    },
+    {
       "input": "Components/LoadingComponent.razor.less",
       "output": "Components/LoadingComponent.razor.css",
       "minify": false

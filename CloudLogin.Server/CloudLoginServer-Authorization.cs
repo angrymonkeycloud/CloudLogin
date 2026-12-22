@@ -375,6 +375,17 @@ public partial class CloudLoginServer
             return new ForbidResult();
         }
 
+        // The provider gave no name, and nothing after this page would ask for one. The person is signed in and sent to the login
+        // page, which asks and then completes this sign-in, so what was started is left for it to spend.
+        // The older mobile hand-off ends in the app, not on this page, so it is not held up.
+        if (!finalIsMobileApp && CloudLoginDisplayName.IsMissing(user.FirstName, user.LastName))
+        {
+            await SignInAsync();
+
+            return new RedirectResult(CloudLoginShared.AppendQueryParameter(
+                $"{baseUrl}/{_configuration.LoginPath.Trim('/')}", "referer", string.IsNullOrEmpty(referer) ? "/" : referer));
+        }
+
         AuthorizationTransaction? transaction;
 
         try
@@ -390,15 +401,7 @@ public partial class CloudLoginServer
         if (transaction is null && _configuration.Cosmos != null && user.Id != Guid.Empty)
             requestId = await CreateLoginRequest(user.Id);
 
-        ClaimsPrincipal claimsPrincipal = await CloudLoginAuthenticationClaims.CreateAsync(
-            user, "CloudLogin", _cosmosMethods);
-
-        // The provider callback already signed this browser in once (that is where the cookie
-        // handler converted the provider's identity and opened its session); this second ticket
-        // is the same sign-in, so it keeps that session rather than opening another device.
-        CloudLoginAuthenticationClaims.CarrySession(_request.HttpContext.User, claimsPrincipal);
-
-        await _request.HttpContext.SignInAsync(claimsPrincipal, properties);
+        await SignInAsync();
 
         if (transaction is not null)
             return new RedirectResult(await CompleteTransactionAsync(user.Id, transaction, finalKeepMeSignedIn));
@@ -439,6 +442,19 @@ public partial class CloudLoginServer
         }
 
         return new RedirectResult(finalUrl);
+
+        async Task SignInAsync()
+        {
+            ClaimsPrincipal claimsPrincipal = await CloudLoginAuthenticationClaims.CreateAsync(
+                user, "CloudLogin", _cosmosMethods);
+
+            // The provider callback already signed this browser in once (that is where the cookie
+            // handler converted the provider's identity and opened its session); this second ticket
+            // is the same sign-in, so it keeps that session rather than opening another device.
+            CloudLoginAuthenticationClaims.CarrySession(_request.HttpContext.User, claimsPrincipal);
+
+            await _request.HttpContext.SignInAsync(claimsPrincipal, properties);
+        }
     }
 
     private static string AddQueryString(string url, string queryString) =>

@@ -39,4 +39,11 @@ public static class CloudLoginDisplayName
             : last.Length == 0 ? first
             : $"{first} {last}";
     }
+
+    /// <summary>
+    /// Whether an account still has to be given a name: it has none, or only the "User" that a sign-in
+    /// without a name used to leave behind.
+    /// </summary>
+    public static bool IsMissing(string? firstName, string? lastName) =>
+        string.IsNullOrWhiteSpace(lastName) && (string.IsNullOrWhiteSpace(firstName) || firstName.Trim() == "User");
 }

@@ -1,0 +1,25 @@
+.junk-hint {
+  width: 100%;
+  color: var(--cloudlogin-ink-soft, var(--amc-color-muted, #505050));
+  font-size: 0.85rem;
+  line-height: 1.5;
+  text-align: start;
+}
+.junk-hint p {
+  margin: 0;
+}
+.junk-hint summary {
+  width: fit-content;
+  padding-block: 4px;
+  color: var(--cloudlogin-ink, var(--amc-color-text, #111111));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.junk-hint ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding-inline-start: 18px;
+  list-style: disc;
+}

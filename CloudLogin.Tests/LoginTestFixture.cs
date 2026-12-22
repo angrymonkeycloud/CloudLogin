@@ -156,8 +156,11 @@ internal sealed class RecordingAuthenticationService : IAuthenticationService
     public int SignInCount { get; private set; }
     public int SignOutCount { get; private set; }
 
+    /// <summary>Whether the request came with the browser's cookie, as opposed to a token or nothing.</summary>
+    public bool HasCookie { get; set; }
+
     public Task<AuthenticateResult> AuthenticateAsync(HttpContext context, string? scheme) =>
-        Task.FromResult(AuthenticateResult.NoResult());
+        Task.FromResult(HasCookie ? AuthenticateResult.Success(new(context.User, "Cookies")) : AuthenticateResult.NoResult());
 
     public Task ChallengeAsync(HttpContext context, string? scheme, AuthenticationProperties? properties) =>
         Task.CompletedTask;

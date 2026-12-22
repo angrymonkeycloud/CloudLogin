@@ -273,10 +273,10 @@ public class CloudLoginAuthenticationService(IServiceProvider serviceProvider)
     private async Task<CloudUser> UpdateExistingUser(CloudUser user, ClaimsPrincipal principal, string providerName, string? providerIdentifier, string input, CloudLoginInputFormat formatValue, DateTimeOffset currentDateTime, ICloudLoginStore store)
     {
         // Update user information with latest from provider, but never override a name the person has.
-        // The placeholder a nameless sign-in left behind is not one: the first provider that knows the name replaces it.
+        // The "User" a nameless sign-in used to leave behind is not one: the first provider that knows the name replaces it.
         (string? providerFirstName, string? providerLastName) = ProviderNames(principal);
 
-        if (HasNoName(user) && providerFirstName is not null)
+        if (CloudLoginDisplayName.IsMissing(user.FirstName, user.LastName) && providerFirstName is not null)
         {
             user.FirstName = providerFirstName;
             user.LastName = providerLastName ?? user.LastName;
@@ -385,9 +385,8 @@ public class CloudLoginAuthenticationService(IServiceProvider serviceProvider)
             formattedInput = formattedInput.Trim().ToLowerInvariant();
         }
 
-        (string? providerFirstName, string? providerLastName) = ProviderNames(principal);
-        string firstName = providerFirstName ?? NamelessFirstName;
-        string lastName = providerLastName ?? "";
+        // A provider that brings no name leaves none: the login page asks the person for it.
+        (string? firstName, string? lastName) = ProviderNames(principal);
 
         string? providerPictureUrl = GetProfilePictureUrl(principal);
         string? storedPicture = null;
@@ -464,12 +463,6 @@ public class CloudLoginAuthenticationService(IServiceProvider serviceProvider)
 
         return (phoneNumber.CountryCode, phoneNumber.CountryCallingCode, phoneNumber.Number);
     }
-
-    /// <summary>What a sign-in that brings no name is called, until one that does comes along.</summary>
-    private const string NamelessFirstName = "User";
-
-    private static bool HasNoName(CloudUser user) =>
-        string.IsNullOrWhiteSpace(user.FirstName) || (user.FirstName == NamelessFirstName && string.IsNullOrWhiteSpace(user.LastName));
 
     /// <summary>
     /// The name a provider gives, from its given and family names, or else from the full name it

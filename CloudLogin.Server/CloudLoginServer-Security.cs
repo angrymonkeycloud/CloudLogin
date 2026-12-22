@@ -81,6 +81,24 @@ public partial class CloudLoginServer
         await context.SignInAsync(refreshed, properties);
     }
 
+    /// <summary>
+    /// Re-issues the caller's own cookie when they changed their name: the cookie carries it, and every page that greets them
+    /// reads it from there. Only a browser's cookie is renewed; a call made with a token has none.
+    /// </summary>
+    private async Task RefreshOwnNameAsync(CloudUser user)
+    {
+        HttpContext? context = _accessor.HttpContext;
+
+        if (context is null || context.Response.HasStarted
+            || context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value != user.Id.ToString()
+            || context.User.FindFirst(ClaimTypes.GivenName) is not { } firstName
+            || (firstName.Value == (user.FirstName ?? string.Empty) && context.User.FindFirst(ClaimTypes.Surname)?.Value == (user.LastName ?? string.Empty))
+            || !(await context.AuthenticateAsync()).Succeeded)
+            return;
+
+        await RefreshOwnTicketAsync(user);
+    }
+
     private static bool IsPasswordProvider(CloudLoginProvider provider)
         => provider.Code.Equals("password", StringComparison.OrdinalIgnoreCase);
 

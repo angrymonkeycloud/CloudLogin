@@ -381,7 +381,8 @@ public partial class CloudLoginServer : ICloudLogin
             throw new InvalidOperationException("CosmosMethods is not initialized");
 
         await _cosmosMethods.Update(user);
-        
+        await RefreshOwnNameAsync(user);
+
         if (_eventPublisher != null)
             await _eventPublisher.PublishAsync(CloudLoginEvent.Create(
                 "User.Updated",

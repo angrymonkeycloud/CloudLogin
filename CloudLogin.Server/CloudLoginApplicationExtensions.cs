@@ -13,6 +13,10 @@ public static class CloudLoginApplicationExtensions
     /// Enables CloudLogin rate limiting, security headers, origin checks, and
     /// no-store handling. Call after <c>UseRouting</c> and before endpoint mapping.
     /// </summary>
+    /// <remarks>
+    /// Called before <c>UseRouting</c>, the rate limit does not apply: it is not known yet that a request is a sign-in.
+    /// Behind Cloudflare's proxy, visitors are told apart by the address Cloudflare gives for them.
+    /// </remarks>
     public static IApplicationBuilder UseCloudLoginSecurity(this IApplicationBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -28,6 +32,7 @@ public static class CloudLoginApplicationExtensions
             ? new CloudLoginOldAddresses(actions, loggers.CreateLogger("AngryMonkey.CloudLogin.OldAddresses"))
             : null;
 
+        app.UseForwardedHeaders(CloudflareVisitors.Options());
         app.UseRateLimiter();
         app.Use(async (context, next) =>
         {
@@ -89,7 +94,7 @@ public static class CloudLoginApplicationExtensions
     }
 
     /// <summary>Whether the request reached one of CloudLogin's own controllers, whatever its address.</summary>
-    private static bool IsCloudLoginAction(HttpContext context) =>
+    internal static bool IsCloudLoginAction(HttpContext context) =>
         context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>()?.ControllerTypeInfo.Assembly.GetName().Name?.StartsWith("AngryMonkey.CloudLogin", StringComparison.Ordinal) == true;
 
     /// <summary>

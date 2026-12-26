@@ -55,6 +55,27 @@ public class CloudLoginSecurityMiddlewareTests
         Assert.Equal("no-referrer", context.Response.Headers["Referrer-Policy"].ToString());
     }
 
+    [Theory]
+    [InlineData("104.16.0.10", "203.0.113.7", "203.0.113.7")]
+    [InlineData("::ffff:104.16.0.10", "203.0.113.7", "203.0.113.7")]
+    [InlineData("2606:4700::1", "2001:db8::7", "2001:db8::7")]
+    [InlineData("104.16.0.10", null, "104.16.0.10")]
+    [InlineData("104.16.0.10", "not an address", "104.16.0.10")]
+    [InlineData("198.51.100.7", "203.0.113.7", "198.51.100.7")]
+    [InlineData("127.0.0.1", "203.0.113.7", "127.0.0.1")]
+    public async Task The_visitors_address_is_taken_from_Cloudflare_and_from_nobody_else(string from, string? named, string expected)
+    {
+        (RequestDelegate pipeline, IServiceProvider services) = Pipeline();
+        DefaultHttpContext context = new() { RequestServices = services };
+        context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse(from);
+        if (named is not null)
+            context.Request.Headers["CF-Connecting-IP"] = named;
+
+        await pipeline(context);
+
+        Assert.Equal(System.Net.IPAddress.Parse(expected), context.Connection.RemoteIpAddress);
+    }
+
     private static (RequestDelegate Pipeline, IServiceProvider Services) Pipeline()
     {
         ServiceCollection services = new();

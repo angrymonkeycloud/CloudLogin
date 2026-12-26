@@ -3,6 +3,7 @@ using AngryMonkey.CloudLogin.Server;
 using AngryMonkey.CloudLogin.Server.Core;
 using AngryMonkey.CloudLogin.Server.Storage;
 using AngryMonkey.CloudBlazor.Web;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
@@ -47,6 +48,15 @@ public static partial class MvcServiceCollectionExtensions
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            // The website's own error pages would replace the answer, and the sign-in could not say that it was too many attempts.
+            options.OnRejected = (rejected, _) =>
+            {
+                if (CloudLoginApplicationExtensions.IsCloudLoginAction(rejected.HttpContext)
+                    && rejected.HttpContext.Features.Get<IStatusCodePagesFeature>() is { } errorPages)
+                    errorPages.Enabled = false;
+
+                return ValueTask.CompletedTask;
+            };
             options.AddPolicy(CloudLoginSecurityDefaults.AuthenticationRateLimitPolicy, httpContext =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",

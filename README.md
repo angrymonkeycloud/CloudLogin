@@ -263,7 +263,7 @@ app.UseAuthorization();
 app.MapControllers();
 ```
 
-`UseCloudLoginSecurity` enables authentication rate limiting, secure response headers, sensitive-response no-store headers, and same-origin checks for state-changing browser requests.
+`UseCloudLoginSecurity` enables authentication rate limiting, secure response headers, sensitive-response no-store headers, and same-origin checks for state-changing browser requests. Call it after `UseRouting`: before it, the rate limit does not apply. On a website behind Cloudflare's proxy, it takes the visitor's address from `CF-Connecting-IP`, on connections from Cloudflare only, so attempts are counted for each visitor.
 
 An embedded host is a full authority: other applications can sign in against it. It adds CloudLogin's controllers and WebAssembly components itself, and puts the sign-in and account components on its own pages:
 
